@@ -47,8 +47,8 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-page text-text-primary px-4">
-      <div className="w-full max-w-md p-8 sm:p-10 bg-surface border border-border rounded-[2rem] shadow-xl">
+    <div className="page-canvas min-h-screen flex items-center justify-center text-text-primary px-4">
+      <div className="glass-card w-full max-w-md p-8 sm:p-10 rounded-[2rem] shadow-lg">
         <div className="text-center mb-10">
           <div className="inline-flex p-4 bg-brand-navy rounded-2xl text-white mb-4">
             <LogIn size={28} />

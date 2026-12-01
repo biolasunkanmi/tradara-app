@@ -222,7 +222,7 @@ export const AddItem: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen pt-10 pb-20 px-4 bg-page text-text-primary">
+    <div className="page-canvas min-h-screen pt-10 pb-20 px-4 text-text-primary">
       <div className="max-w-3xl mx-auto">
         
         <div className="mb-10 text-center">
@@ -234,7 +234,7 @@ export const AddItem: React.FC = () => {
         <form onSubmit={handleSubmit} className="space-y-6">
           
           {/* PHOTO SECTION */}
-          <div className="bg-white dark:bg-slate-900 p-8 rounded-[3rem] shadow-sm">
+          <div className="glass-card p-8 rounded-[3rem] shadow-sm">
             <h3 className="text-lg font-black mb-4 flex items-center gap-2 dark:text-white">
               <Camera size={20} className="text-blue-600"/> Gallery
             </h3>
@@ -256,7 +256,7 @@ export const AddItem: React.FC = () => {
           </div>
 
           {/* BARGAIN TOGGLE SECTION */}
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-[2.5rem] shadow-sm flex items-center justify-between px-8 border-2 border-transparent hover:border-blue-500/20 transition-all">
+          <div className="glass-card p-6 rounded-[2.5rem] shadow-sm flex items-center justify-between px-8 border-2 border-transparent hover:border-blue-500/20 transition-all">
             <div className="flex items-center gap-4">
               <div className="p-3 bg-green-50 dark:bg-green-900/20 text-green-600 rounded-2xl"><CircleDollarSign size={24}/></div>
               <div>
@@ -271,7 +271,7 @@ export const AddItem: React.FC = () => {
           </div>
 
           {/* PRODUCT DETAILS */}
-          <div className="bg-white dark:bg-slate-900 p-8 rounded-[3rem] shadow-sm grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="glass-card p-8 rounded-[3rem] shadow-sm grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="md:col-span-2">
               <label className="text-xs font-black uppercase text-slate-400 ml-2">Item Name</label>
               <input name="stockName" value={formData.stockName} required className="w-full bg-slate-50 dark:bg-white/5 rounded-2xl py-4 px-6 mt-2 outline-none focus:ring-2 focus:ring-blue-500 dark:text-white font-bold" onChange={handleChange} />

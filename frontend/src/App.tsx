@@ -93,7 +93,7 @@ const AppContent: React.FC = () => {
 
   return (
     <AppContext.Provider value={{ token, user, searchQuery, setSearchQuery, isDarkMode: isDark, setActiveItem, setIsAiOpen }}>
-      <div className="min-h-screen bg-page text-text-primary transition-colors duration-300 font-sans overflow-x-hidden relative">
+      <div className="page-canvas min-h-screen text-text-primary transition-colors duration-300 font-sans overflow-x-hidden relative">
         
         <nav aria-label="Main navigation" className="fixed top-0 w-full z-[100] border-b border-border bg-surface/90 text-text-primary backdrop-blur-xl">
           <div className="max-w-[1440px] mx-auto px-2 sm:px-6 h-16 flex items-center justify-between gap-0 sm:gap-1">

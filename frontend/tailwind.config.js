@@ -9,12 +9,12 @@ export default {
     extend: {
       colors: {
         brand: {
-          light: '#38BDF8',
-          DEFAULT: '#2563eb',
-          dark: '#071A33',
-          navy: '#071A33',
-          royal: '#2563EB',
-          cyan: '#38BDF8',
+          light: 'rgb(var(--color-brand-accent) / <alpha-value>)',
+          DEFAULT: 'rgb(var(--color-brand-primary) / <alpha-value>)',
+          dark: 'rgb(var(--color-brand-navy) / <alpha-value>)',
+          navy: 'rgb(var(--color-brand-navy) / <alpha-value>)',
+          royal: 'rgb(var(--color-brand-primary) / <alpha-value>)',
+          cyan: 'rgb(var(--color-brand-accent) / <alpha-value>)',
         },
         page: 'rgb(var(--color-page) / <alpha-value>)',
         surface: 'rgb(var(--color-surface) / <alpha-value>)',

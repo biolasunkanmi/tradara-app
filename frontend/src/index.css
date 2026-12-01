@@ -13,15 +13,18 @@ body,
 
 :root {
   color-scheme: light;
-  --color-page: 247 250 255;
+  --color-page: 241 245 252;
   --color-surface: 255 255 255;
   --color-surface-elevated: 255 255 255;
-  --color-surface-muted: 239 246 255;
-  --color-text-primary: 11 18 32;
-  --color-text-secondary: 51 65 85;
-  --color-text-muted: 100 116 139;
-  --color-border: 226 232 240;
-  --color-border-strong: 203 213 225;
+  --color-surface-muted: 233 239 249;
+  --color-text-primary: 16 29 58;
+  --color-text-secondary: 69 84 108;
+  --color-text-muted: 91 108 132;
+  --color-border: 220 228 241;
+  --color-border-strong: 191 204 224;
+  --color-brand-primary: 36 87 214;
+  --color-brand-navy: 16 29 58;
+  --color-brand-accent: 34 184 208;
   --color-success: 22 163 74;
   --color-warning: 217 119 6;
   --color-error: 220 38 38;
@@ -29,15 +32,18 @@ body,
 
 :root.dark {
   color-scheme: dark;
-  --color-page: 7 26 51;
-  --color-surface: 11 31 57;
-  --color-surface-elevated: 15 38 68;
-  --color-surface-muted: 18 47 82;
+  --color-page: 7 18 38;
+  --color-surface: 13 29 54;
+  --color-surface-elevated: 19 39 68;
+  --color-surface-muted: 23 46 77;
   --color-text-primary: 247 250 255;
   --color-text-secondary: 203 213 225;
   --color-text-muted: 148 163 184;
-  --color-border: 44 66 94;
-  --color-border-strong: 64 89 119;
+  --color-border: 43 62 91;
+  --color-border-strong: 63 84 115;
+  --color-brand-primary: 88 136 255;
+  --color-brand-navy: 7 18 38;
+  --color-brand-accent: 82 211 226;
   --color-success: 74 222 128;
   --color-warning: 251 191 36;
   --color-error: 248 113 113;
@@ -45,7 +51,13 @@ body,
 
 @layer base {
   body {
-    @apply bg-page text-text-primary antialiased;
+    @apply text-text-primary antialiased;
+    background-color: rgb(var(--color-page));
+    background-image:
+      radial-gradient(ellipse at 9% 0%, rgb(var(--color-brand-accent) / 0.07), transparent 34rem),
+      radial-gradient(ellipse at 94% 12%, rgb(var(--color-brand-primary) / 0.055), transparent 38rem),
+      linear-gradient(180deg, rgb(var(--color-surface) / 0.18), transparent 28rem);
+    background-attachment: fixed;
     min-height: 100vh;
   }
 
@@ -63,19 +75,39 @@ body,
   }
 }
 
+.page-canvas {
+  background-color: rgb(var(--color-page));
+  background-image:
+    radial-gradient(ellipse at 8% 0%, rgb(var(--color-brand-accent) / 0.07), transparent 34rem),
+    radial-gradient(ellipse at 94% 12%, rgb(var(--color-brand-primary) / 0.055), transparent 38rem),
+    linear-gradient(180deg, rgb(var(--color-surface) / 0.18), transparent 28rem);
+}
+
+.hero-canvas {
+  background:
+    radial-gradient(ellipse at 4% 5%, rgb(var(--color-brand-accent) / 0.08), transparent 34rem),
+    linear-gradient(115deg, rgb(var(--color-surface) / 0.14), transparent 62%);
+}
+
+.surface-band {
+  background:
+    linear-gradient(105deg, rgb(var(--color-surface) / 0.74), rgb(var(--color-surface-muted) / 0.68)),
+    rgb(var(--color-surface-muted));
+}
+
 .glass-card {
-  background-color: rgb(var(--color-surface) / 0.94);
+  background-color: rgb(var(--color-surface) / 0.96);
   border: 1px solid rgb(var(--color-border) / 0.9);
-  box-shadow: 0 12px 32px rgb(7 26 51 / 0.08);
-  backdrop-filter: blur(20px);
+  box-shadow: 0 8px 24px rgb(var(--color-brand-navy) / 0.07);
+  backdrop-filter: blur(12px);
 }
 
 .neon-glow-blue {
-  box-shadow: 0 8px 24px rgb(37 99 235 / 0.18);
+  box-shadow: 0 8px 24px rgb(var(--color-brand-primary) / 0.16);
 }
 
 .neon-text-gradient {
-  @apply bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-cyan-500;
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-blue-700 to-cyan-600;
 }
 
 ::-webkit-scrollbar {

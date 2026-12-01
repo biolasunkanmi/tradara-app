@@ -38,7 +38,7 @@ export const Cart = () => {
   if (cart.length === 0) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center space-y-6">
-        <div className="p-8 bg-blue-50 dark:bg-blue-900/10 rounded-[3rem] text-blue-600 animate-bounce">
+        <div className="p-8 bg-surface-muted border border-border rounded-[3rem] text-brand animate-bounce">
           <ShoppingBag size={64} />
         </div>
         <h2 className="text-3xl font-black tracking-tighter dark:text-white uppercase">Your Cart is Empty</h2>
@@ -51,7 +51,7 @@ export const Cart = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto pt-10 pb-20 px-4 sm:px-6">
+    <div className="page-canvas max-w-4xl mx-auto pt-10 pb-20 px-4 sm:px-6">
       {/* HEADER */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-8 sm:mb-12">
         <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-slate-500 font-bold hover:text-blue-600 transition-colors">
@@ -65,7 +65,7 @@ export const Cart = () => {
 
       <div className="space-y-4">
         {cart.map((item) => (
-          <div key={item.id} className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-[2rem] flex items-center gap-4 sm:gap-6 shadow-sm group border-2 border-transparent hover:border-blue-500/20 transition-all">
+          <div key={item.id} className="glass-card p-4 sm:p-6 rounded-[2rem] flex items-center gap-4 sm:gap-6 shadow-sm group border-2 border-transparent hover:border-blue-500/20 transition-all">
             <img src={item.image || 'https://placehold.co/400x400?text=No+Image'} alt={item.stockName} className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-2xl sm:rounded-3xl shrink-0" />
             
             <div className="flex-1">
@@ -96,7 +96,7 @@ export const Cart = () => {
       </div>
 
       {/* SUMMARY CARD */}
-      <div className="mt-8 sm:mt-12 bg-blue-600 rounded-[2rem] sm:rounded-[3rem] p-6 sm:p-10 text-white shadow-2xl shadow-blue-500/20 relative overflow-hidden">
+      <div className="mt-8 sm:mt-12 bg-brand-dark rounded-[2rem] sm:rounded-[3rem] p-6 sm:p-10 text-white shadow-xl shadow-blue-950/15 relative overflow-hidden">
         <div className="absolute top-0 right-0 p-10 opacity-10 rotate-12">
             <ShoppingBag size={120} />
         </div>

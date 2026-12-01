@@ -61,16 +61,16 @@ export const Home = () => {
   }, [items, searchTerm]);
 
   return (
-    <div className="min-h-screen bg-page text-text-primary transition-colors">
+    <div className="page-canvas min-h-screen text-text-primary transition-colors">
       
       {/* HERO SECTION */}
-      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_320px] gap-8 lg:gap-10 items-center pt-8 sm:pt-10 lg:pt-12 pb-8 lg:pb-10">
+      <section className="hero-canvas w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_320px] gap-8 lg:gap-10 items-center pt-8 sm:pt-10 lg:pt-12 pb-8 lg:pb-10">
         <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8 }} className="min-w-0 space-y-5 sm:space-y-6">
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600/10 border border-blue-500/30 text-blue-500 text-xs font-black tracking-widest uppercase">
             <Rocket size={14} className="animate-bounce" /> The Future of Commerce
           </div>
           <h1 className="text-[clamp(2.75rem,12vw,4.5rem)] md:text-7xl xl:text-8xl font-black tracking-tighter leading-[0.92] text-text-primary break-words">
-            BECOME <br /> <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-cyan-500">LEGENDARY</span>
+            BECOME <br />             <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-800 to-cyan-600">LEGENDARY</span>
           </h1>
           <p className="text-base sm:text-lg md:text-xl lg:text-2xl text-text-secondary font-medium max-w-xl leading-relaxed">
             Turn your business into a global brand. The marketplace where unknown names become global icons.
@@ -97,7 +97,7 @@ export const Home = () => {
       </section>
 
       {/* SOCIAL PROOF STRIP */}
-      <div className="border-y border-border bg-surface-muted/70 backdrop-blur-md py-6 sm:py-8">
+      <div className="surface-band border-y border-border py-6 sm:py-8">
         <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 flex flex-wrap justify-around gap-6 sm:gap-8">
           <div className="flex flex-col items-center"><Globe2 className="text-brand mb-1" size={24}/><span className="text-2xl font-black text-text-primary">190+</span><span className="text-[8px] text-text-muted uppercase font-black">Countries</span></div>
           <div className="flex flex-col items-center"><Package className="text-cyan-600 mb-1" size={24}/><span className="text-2xl font-black text-text-primary">50K+</span><span className="text-[8px] text-text-muted uppercase font-black">Listings</span></div>
@@ -108,7 +108,7 @@ export const Home = () => {
       {/* SEARCH BAR */}
       <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 mt-8 relative z-30 mb-12 sm:mb-16">
         <div className="glass-card p-4 md:p-6 rounded-[2rem] flex flex-col gap-4 items-center border border-border bg-surface shadow-xl">
-          <div className="flex items-center gap-3 px-4 w-full border-b md:border-b-0 md:border-r border-slate-100 dark:border-white/5 pb-2 md:pb-0">
+          <div className="flex items-center gap-3 px-4 w-full border-b md:border-b-0 md:border-r border-border pb-2 md:pb-0">
             <Search className="text-blue-600 shrink-0" size={22} />
             <input 
               aria-label="Search marketplace listings"
