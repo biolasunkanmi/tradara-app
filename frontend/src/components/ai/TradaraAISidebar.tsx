@@ -10,6 +10,11 @@ import { ProjectsView } from './components/ProjectsView';
 import { SidebarHeader } from './components/SidebarHeader';
 import { SidebarNavigation } from './components/SidebarNavigation';
 import { ThreadSearchBar } from './components/ThreadSearchBar';
+import {
+  createAgentEventDeduper,
+  getAgentEventTaskId,
+} from '../../../../backend/src/ai/agent/agentEventReplay';
+import { useThemeContext } from '../../providers/themeContext';
 
 type AiTab = 'chat' | 'library' | 'projects' | 'explore';
 
@@ -38,7 +43,10 @@ export const TradaraAISidebar: React.FC<TradaraAISidebarProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [generationController, setGenerationController] = useState<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const agentEventDeduperRef = useRef(createAgentEventDeduper());
+  const { isDark } = useThemeContext();
 
   const buyerSession = useMemo(() => {
     if (typeof window === 'undefined') return 'session_fallback';
@@ -126,6 +134,14 @@ export const TradaraAISidebar: React.FC<TradaraAISidebarProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
@@ -136,7 +152,30 @@ export const TradaraAISidebar: React.FC<TradaraAISidebarProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const focusableElements = dialogRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusableElements?.length) {
+        event.preventDefault();
+        dialogRef.current?.focus();
+        return;
+      }
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+      if (event.shiftKey && document.activeElement === firstElement) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && document.activeElement === lastElement) {
+        event.preventDefault();
+        firstElement.focus();
+      }
     };
     document.addEventListener('keydown', handleKeyDown);
 
@@ -241,7 +280,7 @@ export const TradaraAISidebar: React.FC<TradaraAISidebarProps> = ({
 
   const handleSendMessage = async (confirmation = false, pendingTool?: Record<string, unknown>, overrideText?: string) => {
     const text = (overrideText ?? currentMessage).trim();
-    if (!text && !pendingTool) return;
+    if ((!text && !pendingTool) || isGenerating) return;
 
     const controller = new AbortController();
     setGenerationController(controller);
@@ -290,6 +329,13 @@ export const TradaraAISidebar: React.FC<TradaraAISidebarProps> = ({
       }
     ]);
 
+    let activeTaskId: string | undefined;
+    let terminal = false;
+    let sequenceGapDetected = false;
+    let accumulatedText = '';
+    let toolExecutions: NonNullable<Message['toolExecutions']> = [];
+    const pendingUnsequencedEvents: Array<Record<string, unknown>> = [];
+
     try {
       const backendUrl = (import.meta.env.VITE_API_URL || 'https://tradara-backend.onrender.com').replace(/\/+$/, '');
       const endpoint = `${backendUrl}/api/ai/chat`;
@@ -303,8 +349,233 @@ export const TradaraAISidebar: React.FC<TradaraAISidebarProps> = ({
         buyerId: currentUser?.id,
         sessionId: undefined,
         threadId: activeThreadId,
+        stream: true,
         userConfirmationConfirmed: confirmation,
         pendingTool
+      };
+
+      const updateAssistantMessage = (updates: Partial<Message>) => {
+        setMessages((previous) =>
+          previous.map((message) =>
+            message.id === assistantMessageId ? { ...message, ...updates } : message
+          )
+        );
+      };
+
+      const processEvent = async (
+        event: Record<string, unknown>,
+        replay = false
+      ): Promise<void> => {
+        const eventTaskId = getAgentEventTaskId(event, activeTaskId);
+        if (eventTaskId) activeTaskId = eventTaskId;
+        const sequence =
+          typeof event.sequence === 'number'
+            ? event.sequence
+            : typeof (event.metadata as Record<string, unknown> | undefined)?.sequence === 'number'
+              ? (event.metadata as Record<string, number>).sequence
+              : undefined;
+        if (
+          !replay &&
+          sequenceGapDetected &&
+          sequence === undefined &&
+          eventTaskId
+        ) {
+          pendingUnsequencedEvents.push(event);
+          return;
+        }
+        if (!replay && eventTaskId && sequence !== undefined) {
+          const lastSequence = agentEventDeduperRef.current.lastSequence(eventTaskId);
+          if (sequence > lastSequence + 1) {
+            sequenceGapDetected = true;
+            return;
+          }
+        }
+        if (!agentEventDeduperRef.current.accept({ ...event, sequence }, activeTaskId)) return;
+
+        const type = String(event.type || event.event || '').toLowerCase();
+        const eventStatus = typeof event.status === 'string' ? event.status : undefined;
+        const content =
+          typeof event.content === 'string'
+            ? event.content
+            : typeof event.chunk === 'string'
+              ? event.chunk
+              : typeof event.text === 'string'
+                ? event.text
+                : undefined;
+
+        if (type === 'text' || type === 'content' || type === 'chunk') {
+          if (content) {
+            accumulatedText += content;
+            updateAssistantMessage({ text: accumulatedText, isStreaming: true });
+          }
+        }
+
+        if (type === 'tool') {
+          const toolName =
+            (typeof event.toolName === 'string' && event.toolName) ||
+            (typeof event.name === 'string' && event.name) ||
+            'Tool';
+          const status = typeof event.status === 'string' ? event.status : 'active';
+          const currentIndex = toolExecutions.findIndex((tool) => tool.toolName === toolName);
+          if (status === 'started' || currentIndex < 0) {
+            toolExecutions = [
+              ...toolExecutions,
+              {
+                toolName,
+                status,
+                result: event.result,
+              },
+            ];
+          } else {
+            toolExecutions = toolExecutions.map((tool, index) =>
+              index === currentIndex
+                ? { ...tool, status, result: event.result || event.error || tool.result }
+                : tool
+            );
+          }
+          updateAssistantMessage({ toolExecutions });
+        }
+
+        if (type === 'approval_required' || event.requiresApproval === true) {
+          const action = (event.pendingAction || event.pendingToolDetails) as
+            | { toolName?: string; params?: Record<string, unknown> }
+            | undefined;
+          if (action?.toolName && action.params) {
+            updateAssistantMessage({
+              requiresConfirmation: true,
+              pendingToolDetails: {
+                toolName: action.toolName,
+                params: action.params,
+              },
+            });
+          }
+        }
+
+        if (type === 'final' || type === 'task_completed' || type === 'task_failed') {
+          const finalText =
+            (typeof event.response === 'string' && event.response) ||
+            (typeof event.message === 'string' && event.message) ||
+            content ||
+            accumulatedText;
+          accumulatedText = finalText;
+          toolExecutions =
+            Array.isArray(event.toolExecutions)
+              ? event.toolExecutions as NonNullable<Message['toolExecutions']>
+              : toolExecutions;
+          updateAssistantMessage({
+            text: finalText,
+            isStreaming: false,
+            isError: type === 'task_failed' || event.success === false,
+            toolExecutions: toolExecutions.length ? toolExecutions : undefined,
+          });
+          terminal = true;
+          if (eventStatus === 'waiting_approval') {
+            setConnectionState('online');
+          }
+        } else if (type === 'error') {
+          const message = typeof event.error === 'string' ? event.error : 'Tradara AI could not complete the task.';
+          accumulatedText = message;
+          updateAssistantMessage({ text: message, isStreaming: false, isError: true });
+          setErrorMessage(message);
+          terminal = true;
+        }
+      };
+
+      const replayEvents = async (): Promise<void> => {
+        if (!activeTaskId) {
+          throw new Error('The task ID was not received, so event replay cannot safely continue.');
+        }
+        const replayUrl =
+          `${endpoint}/tasks/${encodeURIComponent(activeTaskId)}/events` +
+          `?afterSequence=${agentEventDeduperRef.current.lastSequence(activeTaskId)}`;
+        const replayResponse = await fetch(replayUrl, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          credentials: 'include',
+          signal: controller.signal,
+        });
+        if (replayResponse.status === 401) {
+          throw new Error('Your session expired while reconnecting. Sign in again to restore this task.');
+        }
+        if (replayResponse.status === 404) {
+          throw new Error('This task is no longer available for event replay.');
+        }
+        if (!replayResponse.ok) {
+          if (replayResponse.status >= 500 || replayResponse.status === 429) return;
+          throw new Error(`Event replay failed with HTTP ${replayResponse.status}.`);
+        }
+
+        const replayBody = await replayResponse.json() as {
+          task?: { status?: string; finalOutcome?: string };
+          pendingAction?: Record<string, unknown>;
+          events?: Array<Record<string, unknown>>;
+        };
+        const events = Array.isArray(replayBody.events)
+          ? replayBody.events.slice().sort(
+              (left, right) =>
+                (Number(left.sequence) || 0) - (Number(right.sequence) || 0)
+            )
+          : [];
+        for (const replayEvent of events) {
+          const event =
+            replayEvent.type === 'approval_required' &&
+            !(replayEvent.pendingAction as Record<string, unknown> | undefined)?.approvalToken &&
+            replayBody.pendingAction
+              ? { ...replayEvent, pendingAction: replayBody.pendingAction }
+              : replayEvent;
+          await processEvent(event, true);
+        }
+        const taskStatus = replayBody.task?.status;
+        if (taskStatus === 'waiting_approval' && replayBody.pendingAction) {
+          if (!events.some((event) => event.type === 'approval_required')) {
+            await processEvent({
+              type: 'approval_required',
+              status: taskStatus,
+              pendingAction: replayBody.pendingAction,
+            }, true);
+          }
+          terminal = true;
+          updateAssistantMessage({ isStreaming: false });
+        } else if (
+          ['completed', 'failed', 'cancelled', 'uncertain', 'recoverable'].includes(taskStatus || '') &&
+          !terminal
+        ) {
+          await processEvent({
+            type: taskStatus === 'completed' ? 'task_completed' : 'task_failed',
+            status: taskStatus,
+            content: replayBody.task?.finalOutcome,
+            success: taskStatus === 'completed',
+          }, true);
+        }
+      };
+
+      const waitBeforeRetry = (milliseconds: number): Promise<void> =>
+        new Promise((resolve, reject) => {
+          if (controller.signal.aborted) {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+            return;
+          }
+          const timer = setTimeout(resolve, milliseconds);
+          controller.signal.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          }, { once: true });
+        });
+
+      const pollForCompletion = async (): Promise<void> => {
+        if (!activeTaskId) {
+          throw new Error('The connection ended before a task ID was available; the task was not submitted again to avoid duplicate work.');
+        }
+        let delay = 250;
+        for (let attempt = 0; attempt < 10 && !terminal; attempt += 1) {
+          await waitBeforeRetry(delay);
+          await replayEvents();
+          if (terminal) return;
+          delay = Math.min(delay * 2, 4000);
+        }
+        if (!terminal) {
+          throw new Error('The task is still running, but event replay reached its retry limit. Reopen the task to continue safely.');
+        }
       };
 
       const response = await fetch(endpoint, {
@@ -314,37 +585,96 @@ export const TradaraAISidebar: React.FC<TradaraAISidebarProps> = ({
           Accept: 'application/json, text/event-stream'
         },
         body: JSON.stringify(payload),
+        credentials: 'include',
         signal: controller.signal
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          throw new Error('Your session expired. Sign in again before starting this task.');
+        }
         const errorBody = await response.json().catch(() => ({}));
         throw new Error(errorBody?.error || errorBody?.message || `Tradara AI returned HTTP ${response.status}.`);
       }
 
-      const data = await response.json().catch(() => ({}));
-      const reply = data.reply || data.response || data.message || data.content || 'The AI returned an empty response.';
+      if (response.headers.get('content-type')?.includes('application/json')) {
+        const data = await response.json();
+        const reply =
+          data.reply ||
+          data.response ||
+          data.message ||
+          data.content ||
+          'The AI returned an empty response.';
+        accumulatedText = reply;
+        updateAssistantMessage({
+          text: reply,
+          isStreaming: false,
+          isError: false,
+          toolExecutions: data.toolExecutions || data.toolExecution || undefined,
+        });
+        if (data.sessionId) {
+          setThreads((prev) =>
+            prev.map((thread) =>
+              thread.id === activeThreadId
+                ? { ...thread, serverSessionId: data.sessionId }
+                : thread
+            )
+          );
+        }
+      } else {
+        if (!response.body) throw new Error('Tradara AI returned no streaming response body.');
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+        let streamDone = false;
+        const handleBlock = async (block: string): Promise<void> => {
+          const rawData = block
+            .split(/\r?\n/)
+            .filter((line) => line.startsWith('data:'))
+            .map((line) => line.replace(/^data:\s?/, ''))
+            .join('\n')
+            .trim();
+          if (!rawData) return;
+          if (rawData === '[DONE]') {
+            streamDone = true;
+            return;
+          }
+          try {
+            await processEvent(JSON.parse(rawData) as Record<string, unknown>);
+          } catch (parseError) {
+            if (parseError instanceof SyntaxError) {
+              accumulatedText += rawData;
+              updateAssistantMessage({ text: accumulatedText, isStreaming: true });
+              return;
+            }
+            throw parseError;
+          }
+        };
 
-      setMessages((prev) =>
-        prev.map((message) =>
-          message.id === assistantMessageId
-            ? {
-                ...message,
-                text: reply,
-                isStreaming: false,
-                isError: false,
-                toolExecutions: data.toolExecutions || data.toolExecution || undefined
-              }
-            : message
-        )
-      );
+        try {
+          while (!streamDone) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const blocks = buffer.split(/\r?\n\r?\n/);
+            buffer = blocks.pop() || '';
+            for (const block of blocks) {
+              await handleBlock(block);
+              if (streamDone) break;
+            }
+          }
+          buffer += decoder.decode();
+          if (buffer.trim()) await handleBlock(buffer);
+        } catch (streamError) {
+          if (controller.signal.aborted) throw streamError;
+        }
 
-      if (data.sessionId) {
-        setThreads((prev) =>
-          prev.map((thread) =>
-            thread.id === activeThreadId ? { ...thread, serverSessionId: data.sessionId } : thread
-          )
-        );
+        if (sequenceGapDetected && activeTaskId) {
+          sequenceGapDetected = false;
+          await replayEvents();
+          for (const event of pendingUnsequencedEvents) await processEvent(event);
+        }
+        if (!terminal) await pollForCompletion();
       }
 
       setConnectionState('online');
@@ -394,10 +724,12 @@ export const TradaraAISidebar: React.FC<TradaraAISidebarProps> = ({
       }}
     >
       <section
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Tradara AI workspace"
-        className="flex h-full min-h-0 w-full max-w-[1000px] overflow-hidden border-l border-slate-800 bg-[#090b12] text-slate-100 shadow-2xl"
+        tabIndex={-1}
+        className="flex h-full min-h-0 w-full max-w-[1000px] overflow-hidden border-l border-border bg-surface text-text-primary shadow-2xl"
       >
         <SidebarNavigation
           activeTab={activeTab}
@@ -407,7 +739,7 @@ export const TradaraAISidebar: React.FC<TradaraAISidebarProps> = ({
           onTabChange={setActiveTab}
         />
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#0d1018]">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-page">
           <SidebarHeader
             connectionState={connectionState}
             connectionLabel={connectionLabel}
@@ -430,7 +762,7 @@ export const TradaraAISidebar: React.FC<TradaraAISidebarProps> = ({
 
               {errorMessage && <ErrorBanner errorMessage={errorMessage} onDismiss={() => setErrorMessage('')} />}
 
-              <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-3 bg-[#0d1018]">
+              <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-3 bg-page">
                 {messages.map((message) => (
                   <div
                     key={message.id}
@@ -441,8 +773,8 @@ export const TradaraAISidebar: React.FC<TradaraAISidebarProps> = ({
                         message.sender === 'user'
                           ? 'border-blue-500/40 bg-blue-600/20 text-blue-50'
                           : message.sender === 'system'
-                            ? 'border-slate-700 bg-slate-900 text-slate-300'
-                            : 'border-slate-800 bg-slate-900 text-slate-100'
+                            ? 'border-border bg-surface-muted text-text-secondary'
+                              : 'border-border bg-surface text-text-primary'
                       }`}
                     >
                       {message.isStreaming ? (
@@ -451,7 +783,7 @@ export const TradaraAISidebar: React.FC<TradaraAISidebarProps> = ({
                           <span>Thinking…</span>
                         </div>
                       ) : (
-                        <div className="prose prose-invert max-w-none text-[12px] leading-relaxed text-slate-100">
+                        <div className={`prose max-w-none text-[12px] leading-relaxed ${isDark ? 'prose-invert text-slate-100' : 'text-text-primary'}`}>
                           {renderFormattedMessage(message.text)}
                         </div>
                       )}

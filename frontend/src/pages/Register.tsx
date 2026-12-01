@@ -58,17 +58,17 @@ export const Register: React.FC<RegisterProps> = ({ onRegisterSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F4F7FF] dark:bg-slate-950 px-4 py-12">
+    <div className="min-h-screen flex items-center justify-center bg-page text-text-primary px-4 py-12">
       {/* Background Decoration */}
       <div className="absolute w-96 h-96 bg-blue-600/10 blur-[120px] rounded-full bottom-0 right-0"></div>
       
       <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 p-10 rounded-[3rem] border border-slate-100 dark:border-white/5 shadow-2xl">
         <div className="text-center mb-10">
-          <div className="inline-flex p-4 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl text-white mb-4 shadow-xl">
+          <div className="inline-flex p-4 bg-gradient-to-br from-blue-800 to-blue-600 rounded-2xl text-white mb-4 shadow-md shadow-blue-900/15">
             <UserPlus size={32} />
           </div>
-          <h2 className="text-4xl font-black tracking-tighter dark:text-white italic">BECOME LEGENDARY</h2>
-          <p className="text-slate-400 font-bold text-[10px] uppercase tracking-[0.3em] mt-2">Join the TRADARA Marketplace</p>
+          <h2 className="text-4xl font-black tracking-tighter text-text-primary">BECOME LEGENDARY</h2>
+          <p className="text-text-muted font-bold text-[10px] uppercase tracking-[0.3em] mt-2">Join the TRADARA Marketplace</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

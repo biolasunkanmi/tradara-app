@@ -41,7 +41,7 @@ export const ChatInput = ({
   };
 
   return (
-    <div className="p-3 border-t border-slate-800 bg-[#0f0f13]">
+    <div className="p-3 border-t border-border bg-surface">
       <form
         onSubmit={handleSubmit}
         className="relative flex items-center"
@@ -49,6 +49,7 @@ export const ChatInput = ({
         <input
           ref={inputRef}
           type="text"
+          aria-label="Message Tradara AI"
           value={currentMessage}
           onChange={(event) => onMessageChange(event.target.value)}
           placeholder={
@@ -56,15 +57,16 @@ export const ChatInput = ({
               ? 'Ask about the product, price, specs, or anything else...'
               : 'Ask anything or give Tradara AI an instruction...'
           }
-          className="w-full bg-slate-900 border border-slate-800 rounded-2xl pl-4 pr-12 py-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500/50 shadow-inner"
+          className="w-full min-h-11 bg-surface-muted border border-border rounded-2xl pl-4 pr-12 py-3 text-xs text-text-primary placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-cyan-400 shadow-inner"
         />
         <button
           type="submit"
           disabled={!currentMessage.trim() && !isGenerating}
-          className={`absolute right-2 p-2 rounded-xl text-white transition-all shadow-md ${
+          aria-label={isGenerating ? 'Stop generation' : 'Send message'}
+          className={`absolute right-2 p-2.5 rounded-xl text-white transition-colors shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400 ${
             isGenerating
               ? 'bg-rose-600 hover:bg-rose-500 shadow-rose-600/20'
-              : 'bg-blue-600 hover:bg-blue-500 shadow-blue-600/20'
+              : 'bg-blue-700 hover:bg-blue-800 shadow-blue-900/15'
           } disabled:opacity-40`}
           title={isGenerating ? 'Stop generation' : 'Send message'}
         >
@@ -76,7 +78,7 @@ export const ChatInput = ({
         </button>
       </form>
 
-      <div className="flex items-center justify-between mt-2 px-1 text-[10px] text-slate-500">
+      <div className="flex items-center justify-between mt-2 px-1 text-[10px] text-text-muted">
         <span className="flex items-center gap-1">
           <Clock className="h-3 w-3" />
           Ctrl/âŒ˜ + K to focus
@@ -84,7 +86,7 @@ export const ChatInput = ({
         <span className="flex items-center gap-1">
           {connectionState === 'online' ? (
             <>
-              <CheckCircle2 className="h-3 w-3 text-blue-400" />
+              <CheckCircle2 className="h-3 w-3 text-success" />
               AI connected
             </>
           ) : connectionState === 'error' ? (
@@ -94,7 +96,7 @@ export const ChatInput = ({
             </>
           ) : (
             <>
-              <Zap className="h-3 w-3 text-blue-400" />
+              <Zap className="h-3 w-3 text-brand" />
               {isGenerating ? 'Processing' : 'Ready'}
             </>
           )}

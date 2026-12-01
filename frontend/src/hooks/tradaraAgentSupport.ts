@@ -54,10 +54,17 @@ export interface TradaraAgentRequest {
 }
 
 export interface TradaraAgentEvent {
-  type: 'start' | 'status' | 'plan' | 'tool_start' | 'tool_result' | 'content' | 'warning' | 'approval_required' | 'verification' | 'complete' | 'error' | 'final';
+  type: string;
+  taskId?: string;
+  sequence?: number;
   requestId?: string;
   timestamp?: string;
   content?: string;
+  chunk?: string;
+  response?: string;
+  message?: string;
+  success?: boolean;
+  done?: boolean;
   status?: string;
   agent?: TradaraAgentType;
   intent?: string;
@@ -68,6 +75,7 @@ export interface TradaraAgentEvent {
     toolName: string;
     params: Record<string, unknown>;
     reason: string;
+    approvalToken?: string;
   };
   result?: Record<string, unknown>;
   error?: string;

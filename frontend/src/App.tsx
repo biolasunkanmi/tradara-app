@@ -18,6 +18,8 @@ import { useCart } from "./context/useCart";
 import { AppContext, type ActiveItem, type AppUser } from "./context/AppContext";
 import { ProductDetail } from './pages/ProductDetails'; 
 import { TradaraAISidebar } from './components/ai/TradaraAISidebar';
+import { ThemeProvider } from './providers/ThemeProvider';
+import { useThemeContext } from './providers/themeContext';
 
 const INACTIVITY_LIMIT = 20 * 60 * 1000; // 20 minutes inactivity limit
 
@@ -33,11 +35,11 @@ const AppContent: React.FC = () => {
       return null;
     }
   });
-  const [isDarkMode, setIsDarkMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [activeItem, setActiveItem] = useState<ActiveItem | null>(null);
 
+  const { isDark, toggleTheme } = useThemeContext();
   const { cart } = useCart(); 
 
   const location = useLocation();
@@ -90,30 +92,38 @@ const AppContent: React.FC = () => {
   }, [token, handleLogout]);
 
   return (
-    <AppContext.Provider value={{ token, user, searchQuery, setSearchQuery, isDarkMode, setActiveItem, setIsAiOpen }}>
-      <div className={`${isDarkMode ? 'dark bg-slate-950 text-white' : 'bg-[#F4F7FF] text-slate-900'} min-h-screen transition-colors duration-500 font-sans overflow-x-hidden relative`}>
+    <AppContext.Provider value={{ token, user, searchQuery, setSearchQuery, isDarkMode: isDark, setActiveItem, setIsAiOpen }}>
+      <div className="min-h-screen bg-page text-text-primary transition-colors duration-300 font-sans overflow-x-hidden relative">
         
-        <nav className={`fixed top-0 w-full z-[100] border-b ${isDarkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white/80 border-slate-200'} backdrop-blur-xl`}>
+        <nav aria-label="Main navigation" className="fixed top-0 w-full z-[100] border-b border-border bg-surface/90 text-text-primary backdrop-blur-xl">
           <div className="max-w-[1440px] mx-auto px-2 sm:px-6 h-16 flex items-center justify-between gap-0 sm:gap-1">
             <Link to="/" className={`flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] transition-all duration-300 ${isActive('/') ? 'text-blue-600 scale-110' : 'text-slate-500 hover:text-blue-400'}`}>
               <HomeIcon className="w-5 h-5" strokeWidth={isActive('/') ? 3 : 2} />
               <span className={`text-[10px] uppercase mt-0.5 ${isActive('/') ? 'font-black' : 'font-medium'}`}>Home</span>
             </Link>
 
-            <button onClick={() => setIsDarkMode(!isDarkMode)} className="flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] text-slate-500 hover:text-blue-400 transition-all">
-              {isDarkMode ? <Sun className="w-5 h-5 text-yellow-400" /> : <Moon className="w-5 h-5" />}
-              <span className="text-[10px] font-medium mt-0.5">{isDarkMode ? 'Day' : 'Night'}</span>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-pressed={isDark}
+              title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] text-text-secondary hover:text-brand transition-colors"
+            >
+              {isDark ? <Sun className="w-5 h-5 text-amber-400" aria-hidden="true" /> : <Moon className="w-5 h-5" aria-hidden="true" />}
+              <span className="text-[10px] font-medium mt-0.5">{isDark ? 'Day' : 'Night'}</span>
             </button>
 
             {/* Tradara AI WhatsApp Style Direct Button in Top Navigation */}
             <button
               onClick={() => setIsAiOpen(!isAiOpen)}
-              className="flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] text-purple-500 hover:text-purple-400 transition-all relative"
+              aria-label="Open Tradara AI assistant"
+              className="flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] text-brand hover:text-blue-700 transition-all relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
             >
-              <div className="p-1 rounded-full bg-gradient-to-tr from-purple-600 via-indigo-600 to-amber-400 text-white shadow-md shadow-purple-500/30">
+              <div className="p-1 rounded-full bg-gradient-to-tr from-blue-700 to-cyan-500 text-white shadow-md shadow-blue-900/20">
                 <Sparkles className="w-4 h-4 animate-pulse" />
               </div>
-              <span className="text-[10px] uppercase mt-0.5 font-bold text-purple-400">Tradara AI</span>
+              <span className="text-[10px] uppercase mt-0.5 font-bold text-brand">Tradara AI</span>
             </button>
 
             {token ? (
@@ -171,14 +181,14 @@ const AppContent: React.FC = () => {
             onClick={() => setIsAiOpen(true)}
             aria-label="Open Tradara AI assistant"
             title="Open Tradara AI assistant"
-            className="fixed bottom-6 right-6 z-[90] bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] h-11 w-11 justify-center p-0 sm:h-auto sm:w-auto sm:justify-start sm:px-4 sm:py-3 bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 text-white rounded-xl sm:rounded-2xl shadow-2xl border border-purple-400/30 flex items-center gap-2.5 hover:scale-105 transition-all group"
+            className="fixed top-[calc(4.5rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] z-[90] h-11 w-11 justify-center p-0 sm:top-[calc(4.75rem+env(safe-area-inset-top))] sm:right-[calc(1.5rem+env(safe-area-inset-right))] sm:h-auto sm:w-auto sm:justify-start sm:px-4 sm:py-3 lg:right-auto lg:left-[calc(1.5rem+env(safe-area-inset-left))] bg-gradient-to-r from-blue-700 to-blue-600 text-white rounded-xl sm:rounded-2xl shadow-xl shadow-blue-900/20 border border-cyan-300/30 flex items-center gap-2.5 hover:scale-105 transition-all group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
           >
             <div className="p-1 rounded-lg bg-white/10 group-hover:rotate-12 transition-transform sm:p-1.5">
               <Sparkles className="w-5 h-5 animate-pulse" />
             </div>
             <div className="text-left hidden sm:block">
               <p className="text-xs font-black leading-tight">TRADARA AI</p>
-              <p className="text-[10px] text-purple-200">
+              <p className="text-[10px] text-blue-100">
                 {activeItem ? `Bargain for ${activeItem.title}` : 'Tap to Explore & Negotiate'}
               </p>
             </div>
@@ -201,11 +211,13 @@ const AppContent: React.FC = () => {
 };
 
 const App: React.FC = () => (
-  <CartProvider>
-    <Router>
-      <AppContent />
-    </Router>
-  </CartProvider>
+  <ThemeProvider>
+    <CartProvider>
+      <Router>
+        <AppContent />
+      </Router>
+    </CartProvider>
+  </ThemeProvider>
 );
 
 export default App;

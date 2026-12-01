@@ -222,7 +222,7 @@ export const AddItem: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen pt-10 pb-20 px-4 bg-[#F4F7FF] dark:bg-slate-950">
+    <div className="min-h-screen pt-10 pb-20 px-4 bg-page text-text-primary">
       <div className="max-w-3xl mx-auto">
         
         <div className="mb-10 text-center">
@@ -313,20 +313,20 @@ export const AddItem: React.FC = () => {
           </div>
 
           {/* AI SALES ASSISTANT SETUP ACCORDION */}
-          <div className="bg-gradient-to-br from-indigo-900/10 via-purple-900/10 to-blue-900/10 dark:from-indigo-950/40 dark:to-purple-950/40 p-8 rounded-[3rem] border border-indigo-500/30 shadow-lg">
+          <div className="bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-blue-950/50 dark:to-slate-900 p-8 rounded-[3rem] border border-blue-200 dark:border-blue-800 shadow-sm">
             <button
               type="button"
               onClick={() => setShowAiAccordion(!showAiAccordion)}
               className="w-full flex items-center justify-between text-left focus:outline-none"
             >
               <div className="flex items-center gap-3">
-                <div className="p-3 bg-gradient-to-tr from-indigo-600 to-purple-600 text-white rounded-2xl shadow-md">
+                <div className="p-3 bg-blue-700 text-white rounded-2xl shadow-md">
                   <Bot size={24} />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-lg font-black dark:text-white uppercase tracking-tight">AI Sales Assistant Knowledge Base</h3>
-                    <span className="text-[9px] bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <span className="text-[9px] bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-700 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
                       <Sparkles size={10} /> 30+ RULES
                     </span>
                   </div>
@@ -339,10 +339,10 @@ export const AddItem: React.FC = () => {
             </button>
 
             {showAiAccordion && (
-              <div className="mt-8 space-y-6 pt-6 border-t border-indigo-500/20 animate-in fade-in duration-300">
+              <div className="mt-8 space-y-6 pt-6 border-t border-blue-200 dark:border-blue-800 animate-in fade-in duration-300">
                 {/* 1. Core Pricing Strategy */}
                 <div>
-                  <h4 className="text-xs font-black uppercase text-indigo-400 tracking-wider mb-4">1. Core Pricing & Negotiation Strategy</h4>
+                  <h4 className="text-xs font-black uppercase text-brand tracking-wider mb-4">1. Core Pricing & Negotiation Strategy</h4>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                       <label className="text-[10px] font-black uppercase text-slate-400 ml-1">Target Price ({formData.currency})</label>

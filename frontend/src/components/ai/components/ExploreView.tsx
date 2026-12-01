@@ -25,12 +25,12 @@ const capabilities = [
 
 export const ExploreView = () => (
   <div className="flex-1 p-6 space-y-4 overflow-y-auto">
-    <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
-      <Compass className="h-4 w-4 text-blue-400" />
+    <h3 className="text-sm font-bold text-text-primary flex items-center gap-2">
+      <Compass className="h-4 w-4 text-brand" />
       <span>Explore AI Intelligence</span>
     </h3>
 
-    <p className="text-xs text-slate-400">
+    <p className="text-xs text-text-secondary">
       Use Tradara AI for much more than product negotiation.
     </p>
 
@@ -38,12 +38,12 @@ export const ExploreView = () => (
       {capabilities.map((item) => (
         <div
           key={item.title}
-          className="p-3 rounded-xl bg-slate-900 border border-slate-800"
+          className="p-3 rounded-xl bg-surface border border-border"
         >
-          <span className="font-bold text-blue-400 block mb-1 text-xs">
+          <span className="font-bold text-brand block mb-1 text-xs">
             {item.title}
           </span>
-          <span className="text-slate-400 text-[11px]">{item.text}</span>
+          <span className="text-text-secondary text-[11px]">{item.text}</span>
         </div>
       ))}
     </div>

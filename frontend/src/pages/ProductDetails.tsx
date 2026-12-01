@@ -91,8 +91,8 @@ export const ProductDetail: React.FC = () => {
     }
   };
 
-  if (loading) return <div className="pt-24 text-center font-black">LOADING PRODUCT...</div>;
-  if (error || !product) return <div className="pt-24 text-center font-black text-red-500 uppercase tracking-widest">PRODUCT NOT FOUND</div>;
+  if (loading) return <div role="status" className="pt-24 text-center font-black text-text-secondary">Loading product…</div>;
+  if (error || !product) return <div role="alert" className="pt-24 text-center font-black text-error uppercase tracking-widest">Product not found</div>;
 
   return (
     <div className="pt-20 sm:pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto">
@@ -101,7 +101,7 @@ export const ProductDetail: React.FC = () => {
       </button>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div className="rounded-[2rem] sm:rounded-[2.5rem] overflow-hidden bg-slate-900 aspect-square shadow-2xl border border-white/5">
+        <div className="rounded-[2rem] sm:rounded-[2.5rem] overflow-hidden bg-brand-navy aspect-square shadow-xl border border-border">
           <img 
             src={product.images?.[0] || 'https://placehold.co/600x600'} 
             className="w-full h-full object-cover"
@@ -111,23 +111,23 @@ export const ProductDetail: React.FC = () => {
 
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-2">
-            <span className="text-blue-600 font-black text-xs uppercase tracking-[0.2em]">{product.category || 'General'}</span>
+            <span className="text-brand font-black text-xs uppercase tracking-[0.2em]">{product.category || 'General'}</span>
             <h1 className="text-3xl sm:text-4xl font-black tracking-tight break-words">{product.stockName}</h1>
           </div>
           
-          <div className="text-3xl font-black text-blue-600">
+          <div className="text-3xl font-black text-brand">
             {product.currency || '₦'}{Number(product.price).toLocaleString()}
           </div>
           
-          <div className="flex items-center gap-2 text-slate-500 font-bold uppercase text-sm bg-slate-100 dark:bg-white/5 w-fit px-4 py-2 rounded-xl">
+          <div className="flex items-center gap-2 text-text-secondary font-bold uppercase text-sm bg-surface-muted border border-border w-fit px-4 py-2 rounded-xl">
             <MapPin size={18} /> {product.city}{product.area ? ` , ${product.area}` : ''}
           </div>
 
-          <section aria-label="Seller details" className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 p-4 sm:p-5">
+          <section aria-label="Seller details" className="rounded-2xl border border-border bg-surface p-4 sm:p-5 shadow-sm">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[10px] uppercase tracking-widest font-black text-slate-400">Seller</p>
-                <p className="mt-1 font-black dark:text-white">{product.seller?.name || 'Tradara seller'}</p>
+                <p className="mt-1 font-black text-text-primary">{product.seller?.name || 'Tradara seller'}</p>
               </div>
               {product.seller?.isVerified && (
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-600">
@@ -160,14 +160,14 @@ export const ProductDetail: React.FC = () => {
           <div className="flex flex-col sm:flex-row gap-4 mt-auto">
             <button 
               onClick={() => setIsAiModalOpen(true)}
-              className="flex-1 bg-gradient-to-r from-purple-600 to-blue-600 text-white py-5 rounded-[2rem] font-black flex items-center justify-center gap-2 hover:opacity-90 transition-all shadow-xl shadow-purple-600/20 active:scale-95 border border-white/10"
+              className="flex-1 bg-blue-700 text-white py-5 rounded-[2rem] font-black flex items-center justify-center gap-2 hover:bg-blue-800 transition-colors shadow-lg shadow-blue-900/15 active:scale-95 border border-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
             >
-              <Sparkles size={20} className="animate-pulse" /> Ask DIRECTLY About This Product
+              <Sparkles size={20} aria-hidden="true" /> Ask directly about this product
             </button>
 
             <button 
               onClick={() => addToCart(product)}
-              className="flex-1 bg-blue-600 text-white py-5 rounded-[2rem] font-black flex items-center justify-center gap-2 hover:bg-blue-700 transition-all shadow-xl shadow-blue-600/20 active:scale-95"
+              className="flex-1 bg-brand-navy text-white py-5 rounded-[2rem] font-black flex items-center justify-center gap-2 hover:bg-blue-950 transition-colors shadow-lg shadow-blue-950/15 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
             >
               <ShoppingCart size={20} /> ADD TO CART
             </button>
@@ -176,12 +176,14 @@ export const ProductDetail: React.FC = () => {
       </div>
 
       {/* AI Assistant Modal */}
-      <AiNegotiationChatModal
-        isOpen={isAiModalOpen}
-        onClose={() => setIsAiModalOpen(false)}
-        product={product}
-        onAddToCartWithDiscount={handleAddToCartWithDiscount}
-      />
+      {product.id && (
+        <AiNegotiationChatModal
+          isOpen={isAiModalOpen}
+          onClose={() => setIsAiModalOpen(false)}
+          product={{ ...product, id: product.id, stockName: product.stockName || 'Tradara product', price: Number(product.price) || 0 }}
+          onAddToCartWithDiscount={handleAddToCartWithDiscount}
+        />
+      )}
     </div>
   );
 };

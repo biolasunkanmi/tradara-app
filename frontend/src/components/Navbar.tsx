@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { 
   LogOut, 
@@ -11,12 +11,13 @@ import {
   User
 } from 'lucide-react';
 import { useCart } from '../context/useCart';
+import { useThemeContext } from '../providers/themeContext';
 
 export const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { cart } = useCart();
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const { isDark, toggleTheme } = useThemeContext();
   
   const token = localStorage.getItem('token');
   const isLoggedIn = !!token;
@@ -27,15 +28,10 @@ export const Navbar: React.FC = () => {
     window.location.reload(); 
   };
 
-  const toggleDarkMode = () => {
-    setIsDarkMode(!isDarkMode);
-    document.documentElement.classList.toggle('dark');
-  };
-
   const isActive = (path: string) => location.pathname === path;
 
   return (
-    <nav className="fixed top-0 w-full z-50 bg-white/90 dark:bg-slate-950/90 backdrop-blur-md border-b border-slate-100 dark:border-white/5 px-4 sm:px-6 py-3">
+    <nav aria-label="Main navigation" className="fixed top-0 w-full z-50 bg-surface/90 text-text-primary backdrop-blur-md border-b border-border px-4 sm:px-6 py-3">
       <div className="max-w-7xl mx-auto flex items-center justify-between">
         
         {/* 1. HOME */}
@@ -45,9 +41,16 @@ export const Navbar: React.FC = () => {
         </Link>
 
         {/* 2. NIGHT MODE */}
-        <button onClick={toggleDarkMode} className="flex flex-col items-center gap-1 text-slate-500 hover:text-blue-500 transition-colors">
-          {isDarkMode ? <Sun size={22} className="text-yellow-400" /> : <Moon size={22} />}
-          <span className="text-[10px] font-black uppercase tracking-tighter">Night</span>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-pressed={isDark}
+          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="flex flex-col items-center gap-1 text-text-secondary hover:text-brand transition-colors"
+        >
+          {isDark ? <Sun size={22} className="text-amber-400" aria-hidden="true" /> : <Moon size={22} aria-hidden="true" />}
+          <span className="text-[10px] font-black uppercase tracking-tighter">{isDark ? 'Day' : 'Night'}</span>
         </button>
 
         {/* 3. AUTH LOGIC */}

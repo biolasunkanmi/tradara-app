@@ -25,7 +25,7 @@ export const SidebarNavigation = ({
   userTitle,
   onTabChange
 }: SidebarNavigationProps) => (
-  <div className="w-16 bg-[#070709] border-r border-slate-800/80 flex flex-col items-center py-4 justify-between select-none">
+  <div aria-label="Tradara AI workspace navigation" className="w-16 bg-surface-muted border-r border-border flex flex-col items-center py-4 justify-between select-none">
     <div className="space-y-4 flex flex-col items-center">
       <div
         className="h-10 w-10 rounded-xl bg-gradient-to-tr from-blue-600 to-sky-400 flex items-center justify-center shadow-lg shadow-blue-500/20 cursor-pointer"
@@ -34,15 +34,15 @@ export const SidebarNavigation = ({
         <Sparkles className="h-5 w-5 text-white" />
       </div>
 
-      <div className="w-8 h-[1px] bg-slate-800" />
+      <div className="w-8 h-px bg-border" />
 
       <button
         onClick={() => onTabChange('chat')}
         title="Chat Workspace"
         className={`p-2.5 rounded-xl transition-all ${
           activeTab === 'chat'
-            ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30'
-            : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+            ? 'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-900/40 dark:text-blue-200 dark:border-blue-800'
+            : 'text-text-muted hover:text-brand hover:bg-surface border border-transparent'
         }`}
       >
         <MessageSquare className="h-5 w-5" />
@@ -53,8 +53,8 @@ export const SidebarNavigation = ({
         title="Library & Media"
         className={`p-2.5 rounded-xl transition-all ${
           activeTab === 'library'
-            ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30'
-            : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+            ? 'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-900/40 dark:text-blue-200 dark:border-blue-800'
+            : 'text-text-muted hover:text-brand hover:bg-surface border border-transparent'
         }`}
       >
         <ImageIcon className="h-5 w-5" />
@@ -65,8 +65,8 @@ export const SidebarNavigation = ({
         title="Projects"
         className={`p-2.5 rounded-xl transition-all ${
           activeTab === 'projects'
-            ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30'
-            : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+            ? 'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-900/40 dark:text-blue-200 dark:border-blue-800'
+            : 'text-text-muted hover:text-brand hover:bg-surface border border-transparent'
         }`}
       >
         <FolderKanban className="h-5 w-5" />
@@ -77,8 +77,8 @@ export const SidebarNavigation = ({
         title="Explore Intelligence"
         className={`p-2.5 rounded-xl transition-all ${
           activeTab === 'explore'
-            ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30'
-            : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+            ? 'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-900/40 dark:text-blue-200 dark:border-blue-800'
+            : 'text-text-muted hover:text-brand hover:bg-surface border border-transparent'
         }`}
       >
         <Compass className="h-5 w-5" />
@@ -87,7 +87,7 @@ export const SidebarNavigation = ({
 
     <div className="space-y-3 flex flex-col items-center">
       <button
-        className="p-2.5 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-900 transition-all"
+        className="p-2.5 rounded-xl text-text-muted hover:text-brand hover:bg-surface transition-colors"
         title="Settings"
       >
         <Settings className="h-5 w-5" />
@@ -95,14 +95,14 @@ export const SidebarNavigation = ({
 
       {isAuthenticated && userInitials ? (
         <div
-          className="h-9 w-9 rounded-full bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-xs font-bold text-blue-400 shadow-sm"
+          className="h-9 w-9 rounded-full bg-blue-100 dark:bg-blue-900/40 border border-blue-200 dark:border-blue-800 flex items-center justify-center text-xs font-bold text-blue-800 dark:text-blue-200 shadow-sm"
           title={userTitle || 'Logged in user'}
         >
           {userInitials}
         </div>
       ) : (
         <div
-          className="h-9 w-9 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500 shadow-sm"
+          className="h-9 w-9 rounded-full bg-surface border border-border flex items-center justify-center text-text-muted shadow-sm"
           title="Guest"
         >
           <User className="h-4 w-4 opacity-60" />

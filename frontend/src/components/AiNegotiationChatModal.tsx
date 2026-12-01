@@ -60,6 +60,7 @@ export const AiNegotiationChatModal: React.FC<AiNegotiationChatModalProps> = ({
   const [intelligence, setIntelligence] = useState<MarketplaceIntelligence | null>(null);
   const [latestPerception, setLatestPerception] = useState<BuyerPerception | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const requestInFlightRef = useRef(false);
 
   const currencySymbol = product?.currency || '₦';
@@ -117,6 +118,50 @@ export const AiNegotiationChatModal: React.FC<AiNegotiationChatModalProps> = ({
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const timer = window.setTimeout(() => {
+      dialogRef.current?.querySelector<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )?.focus();
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timer);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const focusableElements = dialogRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusableElements?.length) return;
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+      if (event.shiftKey && document.activeElement === firstElement) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && document.activeElement === lastElement) {
+        event.preventDefault();
+        firstElement.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -221,15 +266,16 @@ export const AiNegotiationChatModal: React.FC<AiNegotiationChatModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby="negotiation-dialog-title" className="flex flex-col w-full max-w-2xl max-h-[85vh] h-[650px] bg-white rounded-2xl shadow-2xl overflow-hidden border border-blue-100">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] bg-brand-navy/70 backdrop-blur-sm">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="negotiation-dialog-title" className="flex flex-col w-full max-w-2xl max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-2rem)] h-[650px] bg-surface text-text-primary rounded-2xl shadow-2xl overflow-hidden border border-border">
         
         {/* Header - TRADARA Blue Theme */}
-        <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-800 text-white p-4 flex items-center justify-between shadow-md">
+        <div className="bg-brand-navy text-white p-4 flex items-center justify-between shadow-md">
           <div className="flex items-center space-x-3">
             <button
               onClick={onClose}
-              className="p-1.5 hover:bg-white/10 rounded-lg text-white/80 hover:text-white transition-colors"
+              aria-label="Return to product"
+              className="min-w-11 min-h-11 p-1.5 hover:bg-white/10 rounded-lg text-white/80 hover:text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
               title="Return to store"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -272,7 +318,8 @@ export const AiNegotiationChatModal: React.FC<AiNegotiationChatModalProps> = ({
             )}
             <button
               onClick={onClose}
-              className="p-1.5 hover:bg-white/10 rounded-lg text-white/80 hover:text-white transition-colors"
+              aria-label="Close negotiation chat"
+              className="min-w-11 min-h-11 p-1.5 hover:bg-white/10 rounded-lg text-white/80 hover:text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
               title="Close modal"
             >
               <X className="w-5 h-5" />
@@ -282,20 +329,20 @@ export const AiNegotiationChatModal: React.FC<AiNegotiationChatModalProps> = ({
 
         {/* Intelligence Bar - TRADARA Blue & Red Touch */}
         {(latestPerception || intelligence) && (
-          <div className="bg-blue-50 border-b border-blue-100 px-4 py-2 flex items-center justify-between text-xs text-blue-900">
+          <div className="bg-surface-muted border-b border-border px-4 py-2 flex items-center justify-between text-xs text-text-primary">
             <div className="flex items-center space-x-3 overflow-x-auto py-0.5 scrollbar-none">
               {latestPerception?.detectedIntent && (
-                <span className="flex items-center gap-1 font-semibold text-blue-800 bg-blue-100 px-2 py-0.5 rounded-md">
+                <span className="flex items-center gap-1 font-semibold text-blue-900 dark:text-blue-100 bg-blue-100 dark:bg-blue-900/40 px-2 py-0.5 rounded-md">
                   <Target className="w-3 h-3 text-blue-600" /> Intent: {latestPerception.detectedIntent}
                 </span>
               )}
               {latestPerception?.sentiment && (
-                <span className="flex items-center gap-1 text-gray-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">
+                <span className="flex items-center gap-1 text-text-secondary bg-surface px-2 py-0.5 rounded-md border border-border">
                   <Brain className="w-3 h-3 text-blue-600" /> Sentiment: {latestPerception.sentiment}
                 </span>
               )}
               {intelligence?.itemHistoricalConversions !== undefined && intelligence.itemHistoricalConversions > 0 && (
-                <span className="flex items-center gap-1 text-gray-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">
+                <span className="flex items-center gap-1 text-text-secondary bg-surface px-2 py-0.5 rounded-md border border-border">
                   <ShieldCheck className="w-3 h-3 text-blue-600" /> {intelligence.itemHistoricalConversions} Deals Closed
                 </span>
               )}
@@ -325,7 +372,7 @@ export const AiNegotiationChatModal: React.FC<AiNegotiationChatModalProps> = ({
         )}
 
         {/* Chat Body */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50">
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-page">
           {messages.map((msg) => {
             const isUser = msg.sender === 'user';
             const isSystem = msg.sender === 'system';
@@ -350,7 +397,7 @@ export const AiNegotiationChatModal: React.FC<AiNegotiationChatModalProps> = ({
                   className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
                     isUser
                       ? 'bg-blue-600 text-white'
-                      : 'bg-white text-blue-600 border border-blue-100'
+                      : 'bg-surface text-brand border border-border'
                   }`}
                 >
                   {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
@@ -361,13 +408,13 @@ export const AiNegotiationChatModal: React.FC<AiNegotiationChatModalProps> = ({
                     className={`p-3.5 rounded-2xl text-sm leading-relaxed shadow-sm ${
                       isUser
                         ? 'bg-blue-600 text-white rounded-tr-none'
-                        : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'
+                        : 'bg-surface text-text-primary rounded-tl-none border border-border'
                     }`}
                   >
                     <p>{msg.text}</p>
 
                     {msg.offer && (
-                      <div className={`mt-2.5 pt-2 border-t ${isUser ? 'border-blue-500' : 'border-gray-100'} flex items-center justify-between text-xs`}>
+                      <div className={`mt-2.5 pt-2 border-t ${isUser ? 'border-blue-500' : 'border-border'} flex items-center justify-between text-xs`}>
                         <div className="flex items-center space-x-1.5">
                           <Tag className={`w-3.5 h-3.5 ${isUser ? 'text-blue-200' : 'text-blue-600'}`} />
                           <span className="font-medium">
@@ -384,7 +431,7 @@ export const AiNegotiationChatModal: React.FC<AiNegotiationChatModalProps> = ({
                       </div>
                     )}
                   </div>
-                  <span className="text-[10px] text-gray-400 mt-1 px-1 block">
+                  <span className="text-[10px] text-text-muted mt-1 px-1 block">
                     {msg.timestamp}
                   </span>
                 </div>
@@ -394,10 +441,10 @@ export const AiNegotiationChatModal: React.FC<AiNegotiationChatModalProps> = ({
 
           {isTyping && (
             <div className="flex items-start space-x-2.5">
-              <div className="w-8 h-8 rounded-xl bg-white text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-surface text-brand border border-border flex items-center justify-center shrink-0">
                 <Bot className="w-4 h-4" />
               </div>
-              <div className="bg-white border border-gray-100 p-3.5 rounded-2xl rounded-tl-none shadow-sm flex items-center space-x-1.5">
+              <div className="bg-surface border border-border p-3.5 rounded-2xl rounded-tl-none shadow-sm flex items-center space-x-1.5">
                 <span className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" />
                 <span className="w-2 h-2 bg-blue-600 rounded-full animate-bounce [animation-delay:0.2s]" />
                 <span className="w-2 h-2 bg-blue-600 rounded-full animate-bounce [animation-delay:0.4s]" />
@@ -408,10 +455,10 @@ export const AiNegotiationChatModal: React.FC<AiNegotiationChatModalProps> = ({
         </div>
 
         {/* Input Controls */}
-        <div className="p-3.5 bg-white border-t border-gray-100 space-y-2">
+        <div className="p-3.5 bg-surface border-t border-border space-y-2">
           {!isHumanHandover && (
             <div className="flex items-center space-x-2 overflow-x-auto pb-1 text-xs">
-              <span className="text-gray-400 font-medium shrink-0">Quick Offer:</span>
+              <span className="text-text-muted font-medium shrink-0">Quick Offer:</span>
               {[5, 10, 15].map((pct) => {
                 const calculatedOffer = Math.round(numericPrice * (1 - pct / 100));
                 return (
@@ -440,7 +487,7 @@ export const AiNegotiationChatModal: React.FC<AiNegotiationChatModalProps> = ({
                   ? 'Message live representative...'
                   : 'Ask about specs, request discount, or make an offer...'
               }
-              className="flex-1 bg-slate-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all placeholder:text-gray-400"
+              className="flex-1 bg-surface-muted text-text-primary border border-border rounded-xl px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-cyan-400 focus:border-blue-600 transition-all placeholder:text-text-muted"
             />
 
             <button

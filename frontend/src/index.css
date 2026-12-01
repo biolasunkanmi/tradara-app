@@ -11,46 +11,91 @@ body,
   overflow-x: hidden;
 }
 
+:root {
+  color-scheme: light;
+  --color-page: 247 250 255;
+  --color-surface: 255 255 255;
+  --color-surface-elevated: 255 255 255;
+  --color-surface-muted: 239 246 255;
+  --color-text-primary: 11 18 32;
+  --color-text-secondary: 51 65 85;
+  --color-text-muted: 100 116 139;
+  --color-border: 226 232 240;
+  --color-border-strong: 203 213 225;
+  --color-success: 22 163 74;
+  --color-warning: 217 119 6;
+  --color-error: 220 38 38;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --color-page: 7 26 51;
+  --color-surface: 11 31 57;
+  --color-surface-elevated: 15 38 68;
+  --color-surface-muted: 18 47 82;
+  --color-text-primary: 247 250 255;
+  --color-text-secondary: 203 213 225;
+  --color-text-muted: 148 163 184;
+  --color-border: 44 66 94;
+  --color-border-strong: 64 89 119;
+  --color-success: 74 222 128;
+  --color-warning: 251 191 36;
+  --color-error: 248 113 113;
+}
+
 @layer base {
   body {
-    @apply bg-[#050505] text-white antialiased;
-    /* Deep Radial Gradient for the Legendary look */
-    background: radial-gradient(circle at top right, #1e1b4b, #050505 50%),
-                radial-gradient(circle at bottom left, #2e1065, #050505 50%);
-    background-attachment: fixed;
+    @apply bg-page text-text-primary antialiased;
     min-height: 100vh;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid #38BDF8;
+    outline-offset: 2px;
   }
 }
 
-/* Glassmorphism Effect */
 .glass-card {
-  @apply bg-white/5 backdrop-blur-xl border border-white/10 shadow-[0_0_20px_rgba(0,0,0,0.3)];
+  background-color: rgb(var(--color-surface) / 0.94);
+  border: 1px solid rgb(var(--color-border) / 0.9);
+  box-shadow: 0 12px 32px rgb(7 26 51 / 0.08);
+  backdrop-filter: blur(20px);
 }
 
-/* Neon Components */
 .neon-glow-blue {
-  box-shadow: 0 0 15px rgba(37, 99, 235, 0.5);
+  box-shadow: 0 8px 24px rgb(37 99 235 / 0.18);
 }
 
 .neon-text-gradient {
-  @apply bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-violet-500 to-fuchsia-500;
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-cyan-500;
 }
 
-/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #050505;
+  background: rgb(var(--color-page));
 }
 ::-webkit-scrollbar-thumb {
-  @apply bg-slate-800 rounded-full hover:bg-slate-700 transition-colors;
+  @apply bg-slate-300 rounded-full hover:bg-slate-400 transition-colors;
+}
+
+:root.dark ::-webkit-scrollbar-thumb {
+  @apply bg-slate-700 hover:bg-slate-600;
 }
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
-/* Ensure smooth transitions for the contact modal */
+
 .animate-in {
   animation-duration: 300ms;
   animation-fill-mode: both;
@@ -72,4 +117,15 @@ body,
 @keyframes zoomIn95 {
   from { transform: scale(0.95); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

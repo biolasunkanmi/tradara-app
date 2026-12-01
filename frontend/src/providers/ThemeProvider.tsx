@@ -16,41 +16,47 @@ interface ThemeProviderProps {
   defaultTheme?: Theme;
 }
 
-const STORAGE_KEY = 'bio-portfolio-theme';
+const STORAGE_KEY = 'tradara-theme';
 
 export function ThemeProvider({
   children,
-  defaultTheme = 'dark',
+  defaultTheme = 'light',
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = useState<Theme>(defaultTheme);
+  const [theme, setThemeState] = useState<Theme>(() => {
+    if (typeof window === 'undefined') return defaultTheme;
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const saved = localStorage.getItem(STORAGE_KEY) as Theme | null;
-
-    if (saved === 'dark' || saved === 'light') {
-      setThemeState(saved);
-      return;
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      return saved === 'dark' || saved === 'light' ? saved : defaultTheme;
+    } catch (error) {
+      console.warn('[Tradara Theme] Saved preference is unavailable:', error);
+      return defaultTheme;
     }
-
-    const prefersDark = window.matchMedia(
-      '(prefers-color-scheme: dark)'
-    ).matches;
-
-    setThemeState(prefersDark ? 'dark' : 'light');
-  }, []);
+  });
 
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-
     const html = document.documentElement;
-
-    html.classList.remove('dark', 'light');
-    html.classList.add(theme);
-
-    localStorage.setItem(STORAGE_KEY, theme);
+    html.classList.toggle('dark', theme === 'dark');
+    html.classList.toggle('light', theme === 'light');
+    html.style.colorScheme = theme;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, theme);
+    } catch (error) {
+      console.warn('[Tradara Theme] Could not save preference:', error);
+    }
   }, [theme]);
+
+  useEffect(() => {
+    const syncThemeAcrossTabs = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY) return;
+      if (event.newValue === 'dark' || event.newValue === 'light') {
+        setThemeState(event.newValue);
+      }
+    };
+
+    window.addEventListener('storage', syncThemeAcrossTabs);
+    return () => window.removeEventListener('storage', syncThemeAcrossTabs);
+  }, []);
 
   const setTheme = useCallback((value: Theme) => {
     setThemeState(value);

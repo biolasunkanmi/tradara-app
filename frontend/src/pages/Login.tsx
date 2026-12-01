@@ -47,14 +47,14 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-900 px-4">
-      <div className="w-full max-w-md p-10 bg-white/10 backdrop-blur-2xl border border-white/10 rounded-[3rem] shadow-2xl">
+    <div className="min-h-screen flex items-center justify-center bg-page text-text-primary px-4">
+      <div className="w-full max-w-md p-8 sm:p-10 bg-surface border border-border rounded-[2rem] shadow-xl">
         <div className="text-center mb-10">
-          <div className="inline-flex p-4 bg-blue-600 rounded-2xl text-white mb-4">
+          <div className="inline-flex p-4 bg-brand-navy rounded-2xl text-white mb-4">
             <LogIn size={28} />
           </div>
-          <h2 className="text-4xl font-black text-white tracking-tighter">Welcome Back</h2>
-          <p className="text-slate-400 mt-2 font-medium">Log in to manage your campus deals</p>
+          <h2 className="text-4xl font-black text-text-primary tracking-tighter">Welcome Back</h2>
+          <p className="text-text-secondary mt-2 font-medium">Log in to manage your campus deals</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
@@ -63,8 +63,9 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             <Mail className="absolute left-4 top-4 text-slate-500" size={20} />
             <input 
               type="email" 
+              aria-label="Email address"
               placeholder="Enter your Email" 
-              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+              className="w-full bg-surface-muted border border-border rounded-2xl py-4 pl-12 pr-6 text-text-primary placeholder:text-text-muted outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 transition-all"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -76,8 +77,9 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             <Lock className="absolute left-4 top-4 text-slate-500" size={20} />
             <input 
               type={showPassword ? "text" : "password"} 
+              aria-label="Password"
               placeholder="Password" 
-              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-12 text-white outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+              className="w-full bg-surface-muted border border-border rounded-2xl py-4 pl-12 pr-12 text-text-primary placeholder:text-text-muted outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 transition-all"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -85,7 +87,8 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             <button 
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-4 top-4 text-slate-500 hover:text-white"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-4 top-4 min-h-11 min-w-11 flex items-center justify-center text-text-muted hover:text-brand rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400"
             >
               {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
             </button>
@@ -93,22 +96,22 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
 
           {/* Remember Me & Forgot Password */}
           <div className="flex items-center justify-between px-2">
-            <label className="flex items-center gap-2 text-slate-400 text-sm cursor-pointer">
+            <label className="flex items-center gap-2 text-text-secondary text-sm cursor-pointer">
               <input 
                 type="checkbox" 
                 checked={rememberMe}
                 onChange={() => setRememberMe(!rememberMe)}
-                className="rounded border-white/10 bg-white/5 text-blue-600 focus:ring-0" 
+                className="rounded border-border bg-surface text-blue-700 focus:ring-2 focus:ring-cyan-400"
               />
               Remember me
             </label>
-            <Link to="/forgot-password" size-sm className="text-blue-400 text-sm font-bold hover:text-blue-300">
+            <Link to="/forgot-password" className="text-brand text-sm font-bold hover:text-blue-800 dark:hover:text-blue-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400 rounded">
               Forgot?
             </Link>
           </div>
 
           {error && (
-            <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-xl text-sm font-bold text-center">
+            <div role="alert" className="bg-error/5 border border-error/30 text-error p-3 rounded-xl text-sm font-bold text-center">
               {error}
             </div>
           )}
@@ -116,16 +119,16 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           <button 
             type="submit" 
             disabled={loading}
-            className={`w-full bg-blue-600 hover:bg-blue-500 text-white py-4 rounded-2xl font-black text-lg transition-all shadow-lg shadow-blue-600/20 ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`w-full bg-blue-700 hover:bg-blue-800 text-white py-4 rounded-2xl font-black text-lg transition-colors shadow-md shadow-blue-900/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400 ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             {loading ? 'Authenticating...' : 'Sign In'}
           </button>
         </form>
 
         <div className="mt-8 text-center">
-          <p className="text-slate-400">
+          <p className="text-text-secondary">
             New to the campus?{' '}
-            <Link to="/register" className="text-white font-black hover:text-blue-400 transition-colors">
+            <Link to="/register" className="text-brand-navy dark:text-blue-200 font-black hover:text-brand transition-colors">
               Join the community
             </Link>
           </p>
@@ -134,4 +137,3 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
     </div>
   );
 };
-
