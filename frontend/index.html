@@ -7,12 +7,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
       (() => {
-        let theme = 'light';
+        const themeKey = 'tradara-theme';
+        const migrationKey = 'tradara-theme-default-migration';
+        const migrationVersion = 'night-default-v1';
+        let theme = 'dark';
         try {
-          const saved = localStorage.getItem('tradara-theme');
+          let saved = localStorage.getItem(themeKey);
+          if (localStorage.getItem(migrationKey) !== migrationVersion) {
+            if (saved === 'light') {
+              localStorage.setItem(themeKey, 'dark');
+              saved = 'dark';
+            }
+            localStorage.setItem(migrationKey, migrationVersion);
+          }
           if (saved === 'light' || saved === 'dark') theme = saved;
         } catch {
-          // Keep the light-first default when storage is unavailable.
+          // Keep the Night Mode default when storage is unavailable.
         }
         document.documentElement.classList.toggle('dark', theme === 'dark');
         document.documentElement.classList.toggle('light', theme === 'light');

@@ -17,16 +17,25 @@ interface ThemeProviderProps {
 }
 
 const STORAGE_KEY = 'tradara-theme';
+const MIGRATION_KEY = 'tradara-theme-default-migration';
+const MIGRATION_VERSION = 'night-default-v1';
 
 export function ThemeProvider({
   children,
-  defaultTheme = 'light',
+  defaultTheme = 'dark',
 }: ThemeProviderProps) {
   const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window === 'undefined') return defaultTheme;
 
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
+      let saved = window.localStorage.getItem(STORAGE_KEY);
+      if (window.localStorage.getItem(MIGRATION_KEY) !== MIGRATION_VERSION) {
+        if (saved === 'light') {
+          window.localStorage.setItem(STORAGE_KEY, 'dark');
+          saved = 'dark';
+        }
+        window.localStorage.setItem(MIGRATION_KEY, MIGRATION_VERSION);
+      }
       return saved === 'dark' || saved === 'light' ? saved : defaultTheme;
     } catch (error) {
       console.warn('[Tradara Theme] Saved preference is unavailable:', error);
