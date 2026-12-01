@@ -8,6 +8,7 @@ import {
 } from '../ai/agent/agentPersistence';
 import { getTaskState } from '../ai/agent/taskStateStore';
 import { inspectAndPrepareRecovery } from '../ai/agent/crashRecovery';
+import { reissuePendingApprovalForTask } from '../ai/agent/approvalStore';
 import {
   buildAgentRequest,
   getAgentContext,
@@ -287,9 +288,22 @@ export const getAgentTaskEventsRequest = async (
         ? Math.max(0, Number(rawAfter))
         : 0;
     const events = await listAgentEvents(task.taskId, afterSequence);
+    const pendingAction =
+      task.status === 'waiting_approval'
+        ? await reissuePendingApprovalForTask({
+            taskId: task.taskId,
+            userId,
+            sessionId: task.conversationId,
+          })
+        : undefined;
     res.json({
       success: true,
       taskId: task.taskId,
+      task: {
+        status: task.status,
+        finalOutcome: task.finalOutcome,
+      },
+      pendingAction,
       events: events.map((event) => event.payload),
     });
   } catch (error: unknown) {

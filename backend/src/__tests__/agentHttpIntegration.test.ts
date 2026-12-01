@@ -4,6 +4,7 @@ import { app } from '../server';
 import {
   registerAgentTool,
 } from '../ai/agent/toolRegistry';
+import { createAgentEventDeduper } from '../ai/agent/agentEventReplay';
 import { AiSalesService } from '../services/aiSalesService';
 
 jest.mock('../lib/prisma', () => require('./support/mockPrisma'));
@@ -88,6 +89,12 @@ describe('agent HTTP integration', () => {
   const timeoutStep = jest.fn().mockImplementation(
     () => new Promise(() => undefined)
   );
+  let releaseReplayTool: ((value: unknown) => void) | undefined;
+  const replayTool = jest.fn().mockImplementation(
+    () => new Promise((resolve) => {
+      releaseReplayTool = resolve;
+    })
+  );
 
   beforeAll(async () => {
     registerAgentTool({
@@ -128,6 +135,12 @@ describe('agent HTTP integration', () => {
       timeoutMs: 5,
       execute: timeoutStep,
     });
+    registerAgentTool({
+      name: 'http_replay_wait',
+      description: 'Controlled HTTP SSE replay step',
+      riskLevel: 'low',
+      execute: replayTool,
+    });
 
     server = createServer(app);
     await new Promise<void>((resolve) => {
@@ -159,6 +172,8 @@ describe('agent HTTP integration', () => {
     stepTwo.mockClear();
     failedStep.mockClear();
     timeoutStep.mockClear();
+    replayTool.mockClear();
+    releaseReplayTool = undefined;
   });
 
   it('runs authentication, authorization, approval, resume, mismatch, failure, and SSE through Express', async () => {
@@ -479,6 +494,117 @@ describe('agent HTTP integration', () => {
     expect(unauthenticatedEvents.status).toBe(401);
   });
 
+  it('replays sequenced events and delivers the final result after an SSE disconnect', async () => {
+    mockedProcessMessage
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          { id: 'replay-call', name: 'http_replay_wait', arguments: {} },
+        ],
+      })
+      .mockResolvedValueOnce({
+        content: 'Final response delivered after reconnect.',
+        toolCalls: [],
+      });
+
+    const userToken = token('BUYER', 'http-replay-user');
+    const abortController = new AbortController();
+    const response = await fetch(
+      `http://127.0.0.1:${port}/api/ai/chat`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+          Authorization: `Bearer ${userToken}`,
+        },
+        body: JSON.stringify({ message: 'Run the controlled replay task' }),
+        signal: abortController.signal,
+      },
+    );
+    expect(response.status).toBe(200);
+    if (!response.body) throw new Error('The controlled SSE response has no body.');
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    const deduper = createAgentEventDeduper();
+    const received: Array<Record<string, unknown>> = [];
+    let buffer = '';
+    let taskId = '';
+    let lastSequence = 0;
+
+    while (!received.some(
+      (event) => event.type === 'tool' && event.status === 'started'
+    )) {
+      const { done, value } = await reader.read();
+      if (done) throw new Error('The SSE stream ended before the controlled tool started.');
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() || '';
+      for (const block of blocks) {
+        const data = block
+          .split(/\r?\n/)
+          .find((line) => line.startsWith('data:'))
+          ?.replace(/^data:\s?/, '');
+        if (!data || data === '[DONE]') continue;
+        const event = JSON.parse(data) as Record<string, unknown>;
+        if (typeof event.taskId === 'string') taskId = event.taskId;
+        if (typeof event.sequence === 'number') {
+          lastSequence = event.sequence;
+          expect(deduper.accept(event)).toBe(true);
+        }
+        received.push(event);
+      }
+    }
+
+    expect(taskId).toBeTruthy();
+    expect(lastSequence).toBeGreaterThan(0);
+    expect(replayTool).toHaveBeenCalledTimes(1);
+
+    abortController.abort();
+    await reader.cancel().catch(() => undefined);
+    if (!releaseReplayTool) throw new Error('The controlled tool did not start.');
+    releaseReplayTool({ value: 'controlled result' });
+
+    let storedTask: Record<string, unknown> | undefined;
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      const taskResponse = await get(
+        `/api/ai/chat/tasks/${encodeURIComponent(taskId)}`,
+        userToken,
+      );
+      storedTask = JSON.parse(taskResponse.body) as Record<string, unknown>;
+      if ((storedTask.task as Record<string, unknown>)?.status === 'completed') break;
+    }
+    expect((storedTask?.task as Record<string, unknown>)?.status).toBe('completed');
+
+    const replayResponse = await get(
+      `/api/ai/chat/tasks/${encodeURIComponent(taskId)}/events?afterSequence=${lastSequence}`,
+      userToken,
+    );
+    const replayBody = JSON.parse(replayResponse.body) as {
+      task?: { status?: string; finalOutcome?: string };
+      events?: Array<Record<string, unknown>>;
+    };
+    expect(replayResponse.status).toBe(200);
+    expect(replayBody.task?.status).toBe('completed');
+    expect(replayBody.events?.map((event) => event.type)).toContain('task_completed');
+    expect(replayBody.task?.finalOutcome).toBe('Final response delivered after reconnect.');
+
+    const replayed = replayBody.events || [];
+    for (const event of replayed) {
+      expect(deduper.accept(event, taskId)).toBe(true);
+    }
+    expect(deduper.accept(replayed[0], taskId)).toBe(false);
+    expect(
+      replayed.some(
+        (event) =>
+          event.type === 'task_completed' &&
+          event.content === 'Final response delivered after reconnect.',
+      ),
+    ).toBe(true);
+  }, 30000);
+
   it('reports failed and timed-out HTTP tasks without false completion', async () => {
     mockedProcessMessage
       .mockResolvedValueOnce({
@@ -595,6 +721,27 @@ describe('agent HTTP integration', () => {
       (event: { type: string }) => event.type === 'approval_required'
     );
     expect(storedApprovalEvent.pendingAction).not.toHaveProperty('approvalToken');
+
+    const approvalReplay = await get(
+      `/api/ai/agent/tasks/${encodeURIComponent(payloads.at(-1)?.taskId)}/events?afterSequence=0`,
+      ownerToken
+    );
+    const approvalReplayBody = JSON.parse(approvalReplay.body);
+    expect(approvalReplay.status).toBe(200);
+    expect(approvalReplayBody.pendingAction).toMatchObject({
+      toolName: 'http_critical_action',
+      approvalToken: expect.any(String),
+    });
+    expect(approvalReplayBody.pendingAction.approvalToken).not.toBe(
+      pendingAction.approvalToken
+    );
+    expect(approvalReplayBody.events).not.toContain(
+      expect.objectContaining({
+        pendingAction: expect.objectContaining({
+          approvalToken: expect.any(String),
+        }),
+      })
+    );
 
     mockedProcessMessage.mockReset().mockResolvedValueOnce({
       content: '',

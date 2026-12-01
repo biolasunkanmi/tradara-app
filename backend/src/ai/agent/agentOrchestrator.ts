@@ -34,6 +34,7 @@ import {
   createTaskState,
   updateTaskState,
   claimAgentStep,
+  renewAgentTaskLease,
   renewAgentStepLease,
   releaseAgentStep,
 } from './taskStateStore';
@@ -41,6 +42,8 @@ import {
   appendAgentEvents,
   completeAgentExecution,
   markAgentExecutionUncertain,
+  renewAgentExecutionLease,
+  reserveAgentExecution,
   startAgentExecution,
 } from './agentPersistence';
 
@@ -849,7 +852,9 @@ async function executeSingleAgentTool(
   requestId: string,
   executeActions: boolean,
   approved: boolean,
-  timeoutMs = DEFAULT_OPTIONS.toolTimeoutMs
+  timeoutMs = DEFAULT_OPTIONS.toolTimeoutMs,
+  executionOwnerId?: string,
+  attempt = 0
 ): Promise<{
   result: AgentToolResult;
   pendingAction?: PendingAction;
@@ -871,6 +876,32 @@ async function executeSingleAgentTool(
       }
     );
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    let executionLeaseLost = false;
+    let leaseRenewal: Promise<void> | undefined;
+    let executionHeartbeat: ReturnType<typeof setInterval> | undefined;
+    if (executionOwnerId && context.taskId) {
+      executionHeartbeat = setInterval(() => {
+        if (leaseRenewal) return;
+        leaseRenewal = renewAgentExecutionLease({
+          taskId: context.taskId as string,
+          requestId,
+          callId,
+          attempt,
+          ownerId: executionOwnerId,
+          leaseMs: 30000,
+        })
+          .then((renewed) => {
+            if (!renewed) executionLeaseLost = true;
+          })
+          .catch((error: unknown) => {
+            executionLeaseLost = true;
+            console.error('[Tradara Agent Execution Lease Renewal Error]:', error);
+          })
+          .finally(() => {
+            leaseRenewal = undefined;
+          });
+      }, 10000);
+    }
     const rawResult = await Promise.race([
       executionPromise,
       new Promise<never>((_, reject) => {
@@ -880,7 +911,24 @@ async function executeSingleAgentTool(
       }),
     ]).finally(() => {
       if (timeoutHandle) clearTimeout(timeoutHandle);
+      if (executionHeartbeat) clearInterval(executionHeartbeat);
     });
+    if (leaseRenewal) await leaseRenewal;
+    if (executionLeaseLost) {
+      return {
+        result: {
+          callId,
+          name: toolName,
+          success: false,
+          error: 'The worker lost its execution lease before the result was confirmed.',
+          durationMs: Date.now() - startedAt,
+          metadata: {
+            uncertainOutcome: true,
+            reason: 'Execution lease ownership was lost while the tool was running.',
+          },
+        },
+      };
+    }
 
     /*
      * executeAgentTool can return a structured
@@ -998,7 +1046,9 @@ async function executeModelToolCalls(
   flushEvents: () => Promise<void>,
   onEvent:
     | ((event: AgentEvent) => void)
-    | undefined
+    | undefined,
+  executionOwnerId: string,
+  canExecute: () => boolean
 ): Promise<{
   pendingAction?: PendingAction;
   executedCount: number;
@@ -1022,6 +1072,7 @@ async function executeModelToolCalls(
   for (
     const modelToolCall of modelToolCalls
   ) {
+    if (!canExecute()) break;
     if (
       toolCalls.length >=
       options.maxToolCalls
@@ -1393,6 +1444,37 @@ async function executeModelToolCalls(
       };
     }
 
+    const executionReserved = await reserveAgentExecution({
+      taskId,
+      requestId,
+      callId,
+      attempt: 0,
+      ownerId: executionOwnerId,
+      leaseMs: 30000,
+    });
+    if (!executionReserved) {
+      throw new Error('Agent tool execution could not acquire its durable execution lease.');
+    }
+    if (!canExecute()) {
+      const skippedResult: AgentToolResult = {
+        callId,
+        name: toolName,
+        success: false,
+        error: 'The worker lost its task-step lease before the tool was started.',
+        durationMs: 0,
+      };
+      toolResults.push(skippedResult);
+      await completeAgentExecution({
+        taskId,
+        requestId,
+        callId,
+        attempt: 0,
+        ownerId: executionOwnerId,
+        result: skippedResult,
+      });
+      break;
+    }
+
     let execution = await executeSingleAgentTool(
       callId,
       toolName,
@@ -1401,7 +1483,9 @@ async function executeModelToolCalls(
       requestId,
       options.executeActions,
       approved,
-      options.toolTimeoutMs
+      options.toolTimeoutMs,
+      executionOwnerId,
+      0
     );
     let retryAttempt = 0;
 
@@ -1427,6 +1511,7 @@ async function executeModelToolCalls(
         requestId,
         callId,
         attempt: retryAttempt,
+        ownerId: executionOwnerId,
         result: toolResults[toolResults.length - 1],
       });
       emit(onEvent, {
@@ -1454,6 +1539,17 @@ async function executeModelToolCalls(
         startedAt: new Date(),
         attempt: retryAttempt,
       });
+      const retryReserved = await reserveAgentExecution({
+        taskId,
+        requestId,
+        callId,
+        attempt: retryAttempt,
+        ownerId: executionOwnerId,
+        leaseMs: 30000,
+      });
+      if (!retryReserved || !canExecute()) {
+        throw new Error('Agent tool retry could not acquire valid step and execution leases.');
+      }
       execution = await executeSingleAgentTool(
         callId,
         toolName,
@@ -1462,7 +1558,9 @@ async function executeModelToolCalls(
         requestId,
         options.executeActions,
         approved,
-        options.toolTimeoutMs
+        options.toolTimeoutMs,
+        executionOwnerId,
+        retryAttempt
       );
     }
 
@@ -1480,6 +1578,7 @@ async function executeModelToolCalls(
       requestId,
       callId,
       attempt: retryAttempt,
+      ownerId: executionOwnerId,
       result: toolResults[toolResults.length - 1],
       status: execution.pendingAction ? 'waiting_approval' : undefined,
     });
@@ -1847,6 +1946,28 @@ export async function executeAgent(
     plan,
   });
 
+  let taskLeaseLost = false;
+  let taskLeaseRenewal: Promise<void> | undefined;
+  const taskHeartbeat = setInterval(() => {
+    if (taskLeaseRenewal) return;
+    taskLeaseRenewal = renewAgentTaskLease({
+      taskId,
+      userId: context.user?.userId,
+    })
+      .then((renewed) => {
+        if (!renewed) taskLeaseLost = true;
+      })
+      .catch((error: unknown) => {
+        taskLeaseLost = true;
+        console.error('[Tradara Agent Task Lease Renewal Error]:', error);
+      })
+      .finally(() => {
+        taskLeaseRenewal = undefined;
+      });
+  }, 60000);
+  taskHeartbeat.unref();
+
+  try {
   const externalOnEvent = onEvent;
   const pendingEvents: AgentEvent[] = [];
   onEvent = (event: AgentEvent) => {
@@ -1855,19 +1976,47 @@ export async function executeAgent(
   const flushEvents = async (): Promise<void> => {
     if (pendingEvents.length === 0) return;
     const batch = pendingEvents.splice(0, pendingEvents.length);
+    let sequencedBatch: AgentEvent[];
     try {
-      await appendAgentEvents(taskId, batch);
+      sequencedBatch = await appendAgentEvents(taskId, batch);
     } catch (error) {
       pendingEvents.unshift(...batch);
       throw error;
     }
-    for (const event of batch) {
+    for (const event of sequencedBatch) {
       try {
         externalOnEvent?.(event);
       } catch {
         // Keep client disconnects from interrupting agent execution.
       }
     }
+  };
+  const taskLeaseLossResponse = async (): Promise<AgentResponse> => {
+    emit(onEvent, {
+      type: 'warning',
+      requestId,
+      timestamp: now(),
+      status: 'recoverable',
+      intent: route.intent,
+      agent: route.agent,
+      error: 'The task lease was lost; this worker will not continue execution.',
+      metadata: { taskId, staleWorker: true },
+    });
+    await flushEvents();
+    return {
+      success: false,
+      requestId,
+      taskId,
+      content: 'The task was taken over by another worker and this execution stopped.',
+      agent: route.agent,
+      intent: route.intent,
+      status: 'recoverable',
+      plan,
+      toolCalls,
+      toolResults,
+      error: 'Task lease was lost.',
+      metadata: { taskId, staleWorker: true },
+    };
   };
 
   emit(onEvent, {
@@ -1952,171 +2101,198 @@ export async function executeAgent(
       );
 
     if (contextTool) {
-      const callId =
-        createToolCallId(
-          'get_current_context'
-        );
-
-      const toolCall:
-        AgentToolCall = {
-        id: callId,
-        name:
-          'get_current_context',
-        args: {},
-      };
-
-      const executionStartedAt = new Date();
-      toolCalls.push(
-        toolCall
+      let contextStep = plan.steps.find(
+        (candidate) => candidate.status === 'queued'
       );
-      await startAgentExecution({
-        taskId,
-        requestId,
-        userId: context.user?.userId,
-        toolCall,
-        startedAt: executionStartedAt,
-      });
+      if (!contextStep) {
+        contextStep = {
+          id: 'deterministic_context',
+          description: 'Load the current structured context before reasoning.',
+          tool: 'get_current_context',
+          status: 'queued',
+        };
+        plan.steps.push(contextStep);
+      } else {
+        contextStep.tool = 'get_current_context';
+      }
 
+      const stepId = contextStep.id;
+      const ownerId = `worker_${requestId}_${stepId}_${Date.now()}`;
+      const claimed = await claimAgentStep({
+        taskId,
+        stepId,
+        ownerId,
+        leaseMs: 30000,
+      });
+      if (!claimed) {
+        emit(onEvent, {
+          type: 'warning',
+          requestId,
+          timestamp: now(),
+          status: 'recoverable',
+          intent: route.intent,
+          agent: route.agent,
+          error: 'Another worker owns the context step; execution was not started.',
+          metadata: { taskId, stepId, leaseConflict: true },
+        });
+        await flushEvents();
+        return {
+          success: false,
+          requestId,
+          taskId,
+          content: 'This task is waiting because another worker owns the active step.',
+          agent: route.agent,
+          intent: route.intent,
+          status: 'failed',
+          plan,
+          toolCalls,
+          toolResults,
+          error: 'Step lease is owned by another worker.',
+          metadata: { taskId, stepId, leaseConflict: true },
+        };
+      }
+
+      contextStep.status = 'executing';
+      contextStep.startedAt = now();
+      plan.updatedAt = now();
+      await updateTaskState(taskId, context.user?.userId, {
+        plan,
+        status: 'executing',
+      });
       emit(onEvent, {
-        type: 'tool_start',
+        type: 'step_started',
         requestId,
         timestamp: now(),
         status: 'executing',
         intent: route.intent,
         agent: route.agent,
-        toolCall,
-        metadata: {
-          callId,
-          deterministic:
-            true,
-        },
+        metadata: { taskId, stepId, toolCount: 1 },
       });
-      await flushEvents();
 
-      const startedAt =
-        Date.now();
+      let leaseLost = false;
+      let leaseRenewal: Promise<void> | undefined;
+      const heartbeat = setInterval(() => {
+        if (leaseRenewal) return;
+        leaseRenewal = renewAgentStepLease({
+          taskId,
+          stepId,
+          ownerId,
+          leaseMs: 30000,
+        })
+          .then((renewed) => {
+            if (!renewed) leaseLost = true;
+          })
+          .catch((error: unknown) => {
+            leaseLost = true;
+            console.error('[Tradara Agent Step Lease Renewal Error]:', error);
+          })
+          .finally(() => {
+            leaseRenewal = undefined;
+          });
+      }, 10000);
 
+      const resultStart = toolResults.length;
+      let contextExecution: {
+        pendingAction?: PendingAction;
+        executedCount: number;
+      };
       try {
-        const rawResult =
-          await executeAgentTool(
-            'get_current_context',
-            {},
-            buildToolExecutionContext(
-              context,
-              requestId,
-              true
-            ),
-            {
-              executeActions: true,
-              approved: true,
-            }
-          );
-
-        const structuredResult =
-          rawResult &&
-          typeof rawResult ===
-            'object'
-            ? rawResult as any
-            : undefined;
-
-        const toolResult:
-          AgentToolResult = {
-          callId,
-          name:
-            'get_current_context',
-
-          success:
-            structuredResult?.success !==
-            false,
-
-          result:
-            structuredResult !==
-            undefined
-              ? structuredResult
-              : rawResult,
-
-          error:
-            structuredResult?.success ===
-            false
-              ? structuredResult.error ||
-                'Tool execution failed.'
-              : undefined,
-
-          durationMs:
-            Date.now() -
-            startedAt,
-        };
-
-        toolResults.push(
-          toolResult
+        contextExecution = await executeModelToolCalls(
+          [{ name: 'get_current_context', arguments: {} }],
+          context,
+          requestId,
+          route,
+          options,
+          toolCalls,
+          toolResults,
+          flushEvents,
+          onEvent,
+          ownerId,
+          () => !leaseLost && !taskLeaseLost
         );
-        await completeAgentExecution({
-          taskId,
-          requestId,
-          callId,
-          attempt: 0,
-          result: toolResult,
-        });
-
-        emit(onEvent, {
-          type: 'tool_result',
-          requestId,
-          timestamp: now(),
-          status: 'executing',
-          intent: route.intent,
-          agent: route.agent,
-          toolResult,
-          metadata: {
-            callId,
-            deterministic:
-              true,
-          },
-        });
-      } catch (error: unknown) {
-        const errorMessage =
-          error instanceof Error
-            ? error.message
-            : 'Tool execution failed.';
-
-        const toolResult:
-          AgentToolResult = {
-          callId,
-          name:
-            'get_current_context',
-          success: false,
-          error:
-            errorMessage,
-          durationMs:
-            Date.now() -
-            startedAt,
-        };
-
-        toolResults.push(
-          toolResult
-        );
-        await completeAgentExecution({
-          taskId,
-          requestId,
-          callId,
-          attempt: 0,
-          result: toolResult,
-        });
-
-        emit(onEvent, {
-          type: 'tool_result',
-          requestId,
-          timestamp: now(),
-          status: 'executing',
-          intent: route.intent,
-          agent: route.agent,
-          toolResult,
-          metadata: {
-            callId,
-            deterministic:
-              true,
-          },
-        });
+      } finally {
+        clearInterval(heartbeat);
+        if (leaseRenewal) await leaseRenewal;
       }
+
+      const released = await releaseAgentStep({
+        taskId,
+        stepId,
+        ownerId,
+        status: contextExecution.pendingAction
+          ? 'queued'
+          : toolResults.slice(resultStart).every((result) => result.success)
+            ? 'completed'
+            : 'failed',
+      });
+      if (!released || leaseLost || taskLeaseLost) {
+        for (const result of toolResults.slice(resultStart)) {
+          await markAgentExecutionUncertain({
+            taskId,
+            requestId,
+            callId: result.callId,
+            attempt: Number(result.metadata?.retryAttempt || 0),
+            reason: 'Worker lost its step lease before the context result was confirmed.',
+            ownerId,
+          });
+        }
+        emit(onEvent, {
+          type: 'warning',
+          requestId,
+          timestamp: now(),
+          status: 'uncertain',
+          intent: route.intent,
+          agent: route.agent,
+          error: 'The worker lost the context-step lease before the result was confirmed.',
+          metadata: { taskId, stepId, staleWorker: true, uncertainOutcome: true },
+        });
+        await flushEvents();
+        if (taskLeaseLost) return taskLeaseLossResponse();
+        return {
+          success: false,
+          requestId,
+          taskId,
+          content: 'The task worker lost its lease; the context result requires reconciliation.',
+          agent: route.agent,
+          intent: route.intent,
+          status: 'uncertain',
+          plan,
+          toolCalls,
+          toolResults,
+          error: 'Worker lease was lost before task state could be confirmed.',
+          metadata: { taskId, stepId, uncertainOutcome: true },
+        };
+      }
+
+      contextStep.status = contextExecution.pendingAction
+        ? 'queued'
+        : toolResults.slice(resultStart).every((result) => result.success)
+          ? 'completed'
+          : 'failed';
+      contextStep.completedAt = now();
+      plan.updatedAt = now();
+      await updateTaskState(taskId, context.user?.userId, {
+        plan,
+        status: contextExecution.pendingAction ? 'waiting_approval' : 'executing',
+        pendingStepIds: plan.steps
+          .filter((step) => step.status !== 'completed' && step.status !== 'failed')
+          .map((step) => step.id),
+        completedStepIds: plan.steps
+          .filter((step) => step.status === 'completed')
+          .map((step) => step.id),
+        failedStepIds: plan.steps
+          .filter((step) => step.status === 'failed')
+          .map((step) => step.id),
+      });
+      emit(onEvent, {
+        type: 'step_completed',
+        requestId,
+        timestamp: now(),
+        status: contextExecution.pendingAction ? 'waiting_approval' : 'executing',
+        intent: route.intent,
+        agent: route.agent,
+        metadata: { taskId, stepId },
+      });
     }
   }
 
@@ -2212,6 +2388,7 @@ export async function executeAgent(
     step <
       options.maxSteps
   ) {
+    if (taskLeaseLost) return taskLeaseLossResponse();
     step += 1;
 
     emit(onEvent, {
@@ -2303,6 +2480,7 @@ export async function executeAgent(
             toolResults,
         });
     } catch (error: unknown) {
+      if (taskLeaseLost) return taskLeaseLossResponse();
       const errorMessage =
         error instanceof Error
           ? error.message
@@ -2352,6 +2530,8 @@ export async function executeAgent(
         },
       };
     }
+
+    if (taskLeaseLost) return taskLeaseLossResponse();
 
     const modelContent =
       extractContent(
@@ -2419,11 +2599,27 @@ export async function executeAgent(
         remainingToolBudget
       );
 
-    const activePlanStep = plan.steps.find(
+    let activePlanStep = plan.steps.find(
       (candidate) => candidate.status === 'queued'
     );
+    if (!activePlanStep && callsToExecute.length > 0) {
+      activePlanStep = {
+        id: `runtime_tool_step_${step}_${toolCalls.length}`,
+        description: 'Execute the sequential tool calls selected for this agent step.',
+        tool: callsToExecute[0].name,
+        status: 'queued',
+      };
+      plan.steps.push(activePlanStep);
+      plan.updatedAt = now();
+      await updateTaskState(taskId, context.user?.userId, {
+        plan,
+        status: 'executing',
+      });
+    }
     let activeLeaseOwner: string | undefined;
     let leaseHeartbeat: ReturnType<typeof setInterval> | undefined;
+    let leaseLost = false;
+    let leaseRenewal: Promise<void> | undefined;
     if (activePlanStep) {
       activeLeaseOwner = `worker_${requestId}_${activePlanStep.id}_${Date.now()}`;
       const claimed = await claimAgentStep({
@@ -2489,15 +2685,29 @@ export async function executeAgent(
     });
     if (activePlanStep && activeLeaseOwner) {
       leaseHeartbeat = setInterval(() => {
-        void renewAgentStepLease({
+        if (leaseRenewal) return;
+        leaseRenewal = renewAgentStepLease({
           taskId,
           stepId: activePlanStep.id,
-          ownerId: activeLeaseOwner as string,
+          ownerId: activeLeaseOwner,
           leaseMs: 30000,
-        });
+        })
+          .then((renewed) => {
+            if (!renewed) leaseLost = true;
+          })
+          .catch((error: unknown) => {
+            leaseLost = true;
+            console.error('[Tradara Agent Step Lease Renewal Error]:', error);
+          })
+          .finally(() => {
+            leaseRenewal = undefined;
+          });
       }, 10000);
     }
 
+    const executionOwnerId =
+      activeLeaseOwner ||
+      `worker_${requestId}_unplanned_${Date.now()}`;
     const execution =
       await executeModelToolCalls(
         callsToExecute,
@@ -2508,13 +2718,16 @@ export async function executeAgent(
         toolCalls,
         toolResults,
         flushEvents,
-        onEvent
+        onEvent,
+        executionOwnerId,
+        () => !leaseLost && !taskLeaseLost
       );
 
     if (leaseHeartbeat) {
       clearInterval(leaseHeartbeat);
       leaseHeartbeat = undefined;
     }
+    if (leaseRenewal) await leaseRenewal;
     if (activePlanStep && activeLeaseOwner) {
       const released = await releaseAgentStep({
         taskId,
@@ -2528,13 +2741,13 @@ export async function executeAgent(
             ? 'failed'
             : 'completed'),
       });
-      if (!released) {
+      if (!released || leaseLost) {
         for (const result of toolResults) {
           await markAgentExecutionUncertain({
             taskId,
             requestId,
             callId: result.callId,
-            attempt: 0,
+            attempt: Number(result.metadata?.retryAttempt || 0),
             reason: 'Worker lost its step lease before the result was confirmed.',
             ownerId: activeLeaseOwner,
           });
@@ -2554,12 +2767,25 @@ export async function executeAgent(
             uncertainOutcome: true,
           },
         });
-        await updateTaskState(taskId, context.user?.userId, {
-          plan,
-          status: 'recoverable',
-          finalOutcome: 'Execution lease expired. No uncertain external side effect was repeated.',
-        });
         await flushEvents();
+        return {
+          success: false,
+          requestId,
+          taskId,
+          content: 'The task worker lost its lease; the execution outcome requires reconciliation before the task can continue.',
+          agent: route.agent,
+          intent: route.intent,
+          status: 'uncertain',
+          plan,
+          toolCalls,
+          toolResults,
+          error: 'Worker lease was lost before task state could be confirmed.',
+          metadata: {
+            taskId,
+            stepId: activePlanStep.id,
+            uncertainOutcome: true,
+          },
+        };
       }
     }
 
@@ -3151,4 +3377,8 @@ export async function executeAgent(
   });
 
   return response;
+  } finally {
+    clearInterval(taskHeartbeat);
+    if (taskLeaseRenewal) await taskLeaseRenewal;
+  }
 }

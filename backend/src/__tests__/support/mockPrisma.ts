@@ -10,6 +10,18 @@ function row(value: Row): Row {
   return { ...value };
 }
 
+function matchesFilter(value: unknown, filter: unknown): boolean {
+  if (filter === null) return value == null;
+  if (filter && typeof filter === 'object' && value instanceof Date) {
+    const dateFilter = filter as Row;
+    if (dateFilter.gt instanceof Date) return value > dateFilter.gt;
+    if (dateFilter.gte instanceof Date) return value >= dateFilter.gte;
+    if (dateFilter.lt instanceof Date) return value < dateFilter.lt;
+    if (dateFilter.lte instanceof Date) return value <= dateFilter.lte;
+  }
+  return value === filter;
+}
+
 function taskKey(where: Row): string {
   return String(where.taskId);
 }
@@ -28,6 +40,39 @@ const agentTask = {
   findUnique: jest.fn(async ({ where }: { where: Row }) => {
     const result = tasks.get(taskKey(where));
     return result ? row(result) : null;
+  }),
+  findMany: jest.fn(async ({ where, take, orderBy }: {
+    where?: Row;
+    take?: number;
+    orderBy?: unknown;
+  }) => {
+    let results = [...tasks.values()].filter((task) => {
+      if (!where) return true;
+      if (where.status && typeof where.status === 'object') {
+        const statusFilter = where.status as Row;
+        if (
+          Array.isArray(statusFilter.in) &&
+          !(statusFilter.in as unknown[]).includes(task.status)
+        ) return false;
+      } else if (where.status && task.status !== where.status) {
+        return false;
+      }
+      if (
+        where.updatedAt &&
+        typeof where.updatedAt === 'object' &&
+        (where.updatedAt as Row).lt instanceof Date &&
+        task.updatedAt instanceof Date &&
+        task.updatedAt >= ((where.updatedAt as Row).lt as Date)
+      ) return false;
+      return true;
+    });
+    if (orderBy) {
+      results = results.sort((a, b) =>
+        new Date(String(a.updatedAt)).getTime() -
+        new Date(String(b.updatedAt)).getTime()
+      );
+    }
+    return results.slice(0, take).map(row);
   }),
   create: jest.fn(async ({ data }: { data: Row }) => {
     const result = {
@@ -51,6 +96,22 @@ const agentTask = {
   updateMany: jest.fn(async ({ where, data }: { where: Row; data: Row }) => {
     const current = tasks.get(taskKey(where));
     if (!current) return { count: 0 };
+    if (
+      where.status &&
+      typeof where.status === 'string' &&
+      current.status !== where.status
+    ) return { count: 0 };
+    if (
+      where.status &&
+      typeof where.status === 'object' &&
+      Array.isArray((where.status as Row).in) &&
+      !((where.status as Row).in as unknown[]).includes(current.status)
+    ) return { count: 0 };
+    if (
+      where.updatedAt instanceof Date &&
+      current.updatedAt instanceof Date &&
+      current.updatedAt.getTime() !== where.updatedAt.getTime()
+    ) return { count: 0 };
     if (where.leaseExpiresAt && current.leaseExpiresAt instanceof Date &&
         current.leaseExpiresAt <= (where.leaseExpiresAt as { gt: Date }).gt) {
       return { count: 0 };
@@ -65,7 +126,7 @@ const agentTask = {
         result[key] = value;
       }
     }
-    result.updatedAt = new Date();
+    result.updatedAt = data.updatedAt || new Date();
     tasks.set(taskKey(where), result);
     return { count: 1 };
   }),
@@ -106,11 +167,8 @@ const agentStep = {
     [...steps.values()].find((step) =>
       step.taskId === where.taskId &&
       step.stepId === where.stepId &&
-      (
-        step.status === 'queued' ||
-        (step.leaseExpiresAt instanceof Date &&
-          step.leaseExpiresAt < new Date())
-      )
+      (!where.status || step.status === where.status) &&
+      step.status === 'queued'
     ) ? row([...steps.values()].find((step) =>
       step.taskId === where.taskId &&
       step.stepId === where.stepId
@@ -121,18 +179,13 @@ const agentStep = {
       (!where.id || step.id === where.id) &&
       (!where.taskId || step.taskId === where.taskId) &&
       (!where.stepId || step.stepId === where.stepId) &&
-      (!where.leaseOwner || step.leaseOwner === where.leaseOwner) &&
-      (!where.status || step.status === where.status)
+      (!where.status || step.status === where.status) &&
+      (!Object.prototype.hasOwnProperty.call(where, 'leaseOwner') ||
+        step.leaseOwner === where.leaseOwner) &&
+      (!Object.prototype.hasOwnProperty.call(where, 'leaseExpiresAt') ||
+        matchesFilter(step.leaseExpiresAt, where.leaseExpiresAt))
     );
     if (!current) return { count: 0 };
-    if (where.leaseExpiresAt && current.leaseExpiresAt instanceof Date &&
-        current.leaseExpiresAt <= (where.leaseExpiresAt as { gt: Date }).gt) {
-      return { count: 0 };
-    }
-    if (where.status === 'executing' && current.leaseExpiresAt instanceof Date &&
-        where.leaseExpiresAt && current.leaseExpiresAt <= (where.leaseExpiresAt as { gt: Date }).gt) {
-      return { count: 0 };
-    }
     const result = { ...current };
     for (const [key, value] of Object.entries(data)) {
       if (value && typeof value === 'object' && 'increment' in (value as Row)) {
@@ -176,14 +229,25 @@ const agentExecution = {
       entry.requestId === where.requestId &&
       entry.callId === where.callId &&
       Number(entry.attempt || 0) === Number(where.attempt || 0) &&
-      (!where.reservationOwner || entry.reservationOwner === where.reservationOwner)
+      (!Object.prototype.hasOwnProperty.call(where, 'reservationOwner') ||
+        (where.reservationOwner === null
+          ? entry.reservationOwner == null
+          : entry.reservationOwner === where.reservationOwner)) &&
+      (!where.status || entry.status === where.status) &&
+      (!where.outcomeState || entry.outcomeState === where.outcomeState)
     );
     if (!current) return { count: 0 };
+    if (
+      Object.prototype.hasOwnProperty.call(where, 'leaseExpiresAt') &&
+      !matchesFilter(current.leaseExpiresAt, where.leaseExpiresAt)
+    ) return { count: 0 };
     if (where.OR) {
-      const leaseExpired =
-        current.reservationOwner == null ||
-        (current.leaseExpiresAt instanceof Date && current.leaseExpiresAt < new Date());
-      if (!leaseExpired) return { count: 0 };
+      const matched = (where.OR as Row[]).some((filter) =>
+        Object.entries(filter).every(([key, condition]) =>
+          matchesFilter(current[key], condition)
+        )
+      );
+      if (!matched) return { count: 0 };
     }
     const result = { ...current, ...data };
     executions.set(
@@ -200,10 +264,29 @@ const agentExecution = {
 };
 
 const agentApproval = {
+  findFirst: jest.fn(async ({ where, orderBy }: { where: Row; orderBy?: unknown }) =>
+    [...approvals.values()].find((approval) =>
+      (!where.taskId || approval.taskId === where.taskId) &&
+      (!where.userId || approval.userId === where.userId) &&
+      (!where.sessionId || approval.sessionId === where.sessionId) &&
+      approval.consumedAt === null &&
+      (!where.expiresAt ||
+        (approval.expiresAt instanceof Date &&
+          approval.expiresAt > ((where.expiresAt as Row).gt as Date)))
+    ) ? row([...approvals.values()].find((approval) =>
+      (!where.taskId || approval.taskId === where.taskId) &&
+      (!where.userId || approval.userId === where.userId) &&
+      (!where.sessionId || approval.sessionId === where.sessionId) &&
+      approval.consumedAt === null
+    ) as Row) : null
+  ),
   count: jest.fn(async ({ where }: { where: Row }) =>
     [...approvals.values()].filter((approval) =>
       (!where.taskId || approval.taskId === where.taskId) &&
       (!where.userId || approval.userId === where.userId) &&
+      (!(where.expiresAt && typeof where.expiresAt === 'object') ||
+        (approval.expiresAt instanceof Date &&
+          approval.expiresAt > ((where.expiresAt as Row).gt as Date))) &&
       approval.consumedAt === null
     ).length
   ),
@@ -257,7 +340,14 @@ const agentEvent = {
   }),
   findFirst: jest.fn(async ({ where, orderBy }: { where: Row; orderBy?: unknown }) =>
     [...events]
-      .filter((entry) => entry.taskId === where.taskId)
+      .filter((entry) =>
+        entry.taskId === where.taskId &&
+        (!where.eventType ||
+          (typeof where.eventType === 'object' &&
+            Array.isArray((where.eventType as Row).in)
+            ? ((where.eventType as Row).in as unknown[]).includes(entry.eventType)
+            : entry.eventType === where.eventType))
+      )
       .sort((a, b) => Number(b.sequence || 0) - Number(a.sequence || 0))[0]
       ? row([...events]
           .filter((entry) => entry.taskId === where.taskId)

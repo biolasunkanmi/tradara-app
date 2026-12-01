@@ -14,16 +14,11 @@ import {
 
 import {
   authMiddleware,
-  authenticateUser,
 } from '../middleware/authMiddleware';
 
 import { AiSalesService } from '../services/aiSalesService';
 
 import agentRoutes from './agentRoutes';
-
-import {
-  executeAgentRequest,
-} from '../controllers/agentController';
 
 const router = Router();
 
@@ -54,11 +49,7 @@ const router = Router();
 router.use('/agent', agentRoutes);
 
 // Frontend-compatible AI chat gateway
-router.post(
-  '/chat',
-  authenticateUser,
-  executeAgentRequest
-);
+router.use('/chat', agentRoutes);
 
 // ==========================================
 // EXISTING PRODUCT AI CONFIGURATION

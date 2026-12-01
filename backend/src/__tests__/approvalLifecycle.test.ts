@@ -7,6 +7,7 @@ import {
   approvalPolicy,
   consumeApproval,
   issueApproval,
+  reissuePendingApprovalForTask,
 } from '../ai/agent/approvalStore';
 import { resetAgentPrisma } from './support/mockPrisma';
 
@@ -102,5 +103,46 @@ describe('approval lifecycle policy', () => {
         params: { itemId: 'item-1', options: { force: true, reason: 'duplicate' } },
       })
     ).resolves.toMatchObject({ valid: false });
+  });
+
+  it('restores a lost pending approval with a newly bound single-use token', async () => {
+    const originalToken = await issueApproval({
+      taskId: 'approval-task',
+      userId: 'user-1',
+      sessionId: 'session-1',
+      toolName: 'delete_item',
+      params: { itemId: 'item-1' },
+      reason: 'Confirm item removal.',
+    });
+
+    const restored = await reissuePendingApprovalForTask({
+      taskId: 'approval-task',
+      userId: 'user-1',
+      sessionId: 'session-1',
+    });
+
+    expect(restored).toMatchObject({
+      toolName: 'delete_item',
+      params: { itemId: 'item-1' },
+      reason: 'Confirm item removal.',
+      approvalToken: expect.any(String),
+    });
+    expect(restored?.approvalToken).not.toBe(originalToken);
+    await expect(consumeApproval({
+      token: originalToken,
+      taskId: 'approval-task',
+      userId: 'user-1',
+      sessionId: 'session-1',
+      toolName: 'delete_item',
+      params: { itemId: 'item-1' },
+    })).resolves.toMatchObject({ valid: false });
+    await expect(consumeApproval({
+      token: restored?.approvalToken,
+      taskId: 'approval-task',
+      userId: 'user-1',
+      sessionId: 'session-1',
+      toolName: 'delete_item',
+      params: { itemId: 'item-1' },
+    })).resolves.toMatchObject({ valid: true });
   });
 });

@@ -18,8 +18,8 @@ function toJson(value: unknown): Prisma.InputJsonValue {
 export async function appendAgentEvents(
   taskId: string,
   events: AgentEvent[]
-): Promise<void> {
-  if (events.length === 0) return;
+): Promise<AgentEvent[]> {
+  if (events.length === 0) return [];
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const latest = await prisma.agentEvent.findFirst({
       where: { taskId },
@@ -27,13 +27,19 @@ export async function appendAgentEvents(
     });
     const startingSequence = Number(latest?.sequence || 0);
 
+    const sequencedEvents = events.map((event, index) => ({
+      ...event,
+      taskId,
+      sequence: startingSequence + index + 1,
+    }));
+
     try {
       await prisma.agentEvent.createMany({
-        data: events.map((event, index) => {
-          const sequence = startingSequence + index + 1;
+        data: sequencedEvents.map((event) => {
+          const sequence = event.sequence;
           const payload = JSON.parse(
             JSON.stringify(
-              { ...event, taskId, sequence },
+              event,
               (key, value) =>
                 key === 'approvalToken' ? undefined : value
             )
@@ -47,11 +53,12 @@ export async function appendAgentEvents(
           };
         }),
       });
-      return;
+      return sequencedEvents;
     } catch (error: unknown) {
       if (attempt === 4) throw error;
     }
   }
+  throw new Error('Agent events could not be sequenced after repeated conflicts.');
 }
 
 export async function listAgentEvents(taskId: string, afterSequence = 0) {
@@ -114,6 +121,7 @@ export async function completeAgentExecution(input: {
   requestId: string;
   callId: string;
   attempt?: number;
+  ownerId?: string;
   result: AgentToolResult;
   status?: 'completed' | 'failed' | 'waiting_approval';
 }): Promise<void> {
@@ -122,6 +130,12 @@ export async function completeAgentExecution(input: {
     status:
       input.status ||
       (input.result.success ? 'completed' : 'failed'),
+    outcomeState:
+      input.status === 'waiting_approval'
+        ? 'not_executed'
+        : input.result.success
+          ? 'confirmed'
+          : 'failed',
     error: input.result.error || null,
     completedAt: new Date(),
     durationMs: input.result.durationMs ?? null,
@@ -129,6 +143,26 @@ export async function completeAgentExecution(input: {
 
   if (input.result.result !== undefined) {
     data.result = toJson(input.result.result);
+  }
+
+  if (input.ownerId) {
+    const changed = await prisma.agentExecution.updateMany({
+      where: {
+        taskId: input.taskId,
+        requestId: input.requestId,
+        callId: input.callId,
+        attempt,
+        reservationOwner: input.ownerId,
+        status: 'running',
+        outcomeState: 'reserved',
+        leaseExpiresAt: { gt: new Date() },
+      },
+      data,
+    });
+    if (changed.count !== 1) {
+      throw new Error('Agent execution lease was lost before the result could be confirmed.');
+    }
+    return;
   }
 
   await prisma.agentExecution.update({
@@ -166,10 +200,9 @@ export async function reserveAgentExecution(input: {
       requestId: input.requestId,
       callId: input.callId,
       attempt: input.attempt || 0,
-      OR: [
-        { reservationOwner: null },
-        { leaseExpiresAt: { lt: now } },
-      ],
+      status: 'running',
+      outcomeState: 'reserved',
+      reservationOwner: null,
     },
     data: {
       reservationOwner: input.ownerId,
@@ -178,6 +211,33 @@ export async function reserveAgentExecution(input: {
     },
   });
   return changed.count === 1;
+}
+
+export async function renewAgentExecutionLease(input: {
+  taskId: string;
+  requestId: string;
+  callId: string;
+  attempt?: number;
+  ownerId: string;
+  leaseMs: number;
+}): Promise<boolean> {
+  const now = new Date();
+  const renewed = await prisma.agentExecution.updateMany({
+    where: {
+      taskId: input.taskId,
+      requestId: input.requestId,
+      callId: input.callId,
+      attempt: input.attempt || 0,
+      reservationOwner: input.ownerId,
+      status: 'running',
+      outcomeState: 'reserved',
+      leaseExpiresAt: { gt: now },
+    },
+    data: {
+      leaseExpiresAt: new Date(now.getTime() + input.leaseMs),
+    },
+  });
+  return renewed.count === 1;
 }
 
 export async function markAgentExecutionUncertain(input: {
@@ -195,6 +255,7 @@ export async function markAgentExecutionUncertain(input: {
       callId: input.callId,
       attempt: input.attempt || 0,
       reservationOwner: input.ownerId,
+      status: 'running',
     },
     data: {
       status: 'uncertain',

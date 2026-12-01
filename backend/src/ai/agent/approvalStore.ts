@@ -39,7 +39,9 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-function resolvedIdentity(request: ApprovalRequest) {
+function resolvedIdentity(
+  request: Pick<ApprovalRequest, 'userId' | 'sessionId'>
+) {
   return {
     userId: request.userId || 'usr_guest_anonymous',
     sessionId: request.sessionId || 'general-agent-session',
@@ -69,6 +71,62 @@ export async function issueApproval(
   });
 
   return token;
+}
+
+export async function reissuePendingApprovalForTask(input: {
+  taskId: string;
+  userId: string;
+  sessionId?: string;
+}): Promise<{
+  toolName: string;
+  params: Record<string, unknown>;
+  reason: string;
+  approvalToken: string;
+} | undefined> {
+  const identity = resolvedIdentity(input);
+  const now = new Date();
+  const approval = await prisma.agentApproval.findFirst({
+    where: {
+      taskId: input.taskId,
+      userId: identity.userId,
+      sessionId: identity.sessionId,
+      consumedAt: null,
+      expiresAt: { gt: now },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+  if (!approval) return undefined;
+
+  const consumed = await prisma.agentApproval.updateMany({
+    where: {
+      id: approval.id,
+      consumedAt: null,
+      expiresAt: { gt: now },
+    },
+    data: { consumedAt: now },
+  });
+  if (consumed.count !== 1) {
+    throw new Error('Pending approval changed before it could be safely restored.');
+  }
+
+  const params = approval.params;
+  if (!params || typeof params !== 'object' || Array.isArray(params)) {
+    throw new Error('Stored pending approval has invalid parameters.');
+  }
+  const approvalToken = await issueApproval({
+    taskId: input.taskId,
+    userId: identity.userId,
+    sessionId: identity.sessionId,
+    toolName: approval.toolName,
+    params: params as Record<string, unknown>,
+    reason: approval.reason,
+  });
+  return {
+    toolName: approval.toolName,
+    params: params as Record<string, unknown>,
+    reason: approval.reason,
+    approvalToken,
+  };
 }
 
 export async function consumeApproval(

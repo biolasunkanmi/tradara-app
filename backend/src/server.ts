@@ -11,6 +11,7 @@ import { whatsappRouter } from './routes/whatsappWebhook';
 import overrideRouter from './routes/negotiateOverride';
 import dashboardSessionsRouter from './routes/dashboardSessions';
 import prisma from './lib/prisma'; //   Now using the singleton client
+import { startAgentRecoveryWorker } from './ai/agent/crashRecovery';
 
 dotenv.config();
 
@@ -108,5 +109,11 @@ if (require.main === module) {
   httpServer.listen(Number(PORT), '0.0.0.0', () => {
       console.log(`\n [BACKEND] Tradara Server running on port ${PORT}.`);
       console.log(` [PRISMA] Singleton Client recognized.`);
+      startAgentRecoveryWorker({
+        workerId: `recovery_${process.pid}`,
+        intervalMs: 60_000,
+        limit: 25,
+        staleAfterMs: 5 * 60_000,
+      });
   });
 }

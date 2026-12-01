@@ -41,6 +41,7 @@ export type AgentExecutionStatus =
   | 'queued'
   | 'planning'
   | 'executing'
+  | 'recovering'
   | 'recoverable'
   | 'uncertain'
   | 'verifying'
@@ -62,6 +63,11 @@ export type AgentEventType =
   | 'task_replanned'
   | 'task_completed'
   | 'task_failed'
+  | 'recovery_started'
+  | 'recovery_completed'
+  | 'recovery_resume_started'
+  | 'recovery_resume_completed'
+  | 'recovery_resume_failed'
   | 'status'
   | 'plan'
   | 'tool_start'
@@ -340,6 +346,7 @@ export interface AgentEvent {
 
   requestId: string;
   taskId?: string;
+  sequence?: number;
 
   timestamp: string;
 

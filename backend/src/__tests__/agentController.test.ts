@@ -405,18 +405,22 @@ describe('agent controller regression coverage', () => {
       (layer) => layer.route?.path === '/' &&
         layer.route.methods.post
     );
-    const chatPost = aiRoutes.stack.find(
-      (layer) => layer.route?.path === '/chat' &&
-        layer.route.methods.post
+    const chatMount = aiRoutes.stack.find(
+      (layer) => layer.name === 'router' &&
+        layer.handle === agentRoutes &&
+        layer.regexp.test('/chat')
     );
 
     expect(agentPost).toBeDefined();
-    expect(chatPost).toBeDefined();
+    expect(chatMount).toBeDefined();
     expect(agentPost?.route?.stack.at(-1)?.handle).toBe(
       executeAgentRequest
     );
-    expect(chatPost?.route?.stack.at(-1)?.handle).toBe(
-      executeAgentRequest
-    );
+    expect(
+      agentPost?.route?.stack.at(-1)?.handle
+    ).toBe(chatMount?.handle.stack.find(
+      (layer) => layer.route?.path === '/' &&
+        layer.route.methods.post
+    )?.route?.stack.at(-1)?.handle);
   });
 });

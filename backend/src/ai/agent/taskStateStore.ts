@@ -142,6 +142,17 @@ export async function createTaskState(input: {
   }
 
   const plan = clonePlan(input.plan);
+  if (existing && isRecord(existing.plan)) {
+    const previousMetadata = isRecord(existing.plan.metadata)
+      ? existing.plan.metadata
+      : undefined;
+    if (previousMetadata?.recoveryAttempts !== undefined) {
+      plan.metadata = {
+        ...(plan.metadata || {}),
+        recoveryAttempts: Number(previousMetadata.recoveryAttempts),
+      };
+    }
+  }
   const completedStepIds = plan.steps
     .filter((step) => step.status === 'completed')
     .map((step) => step.id);
@@ -232,6 +243,24 @@ export async function getTaskState(
   return toTaskState(state);
 }
 
+export async function renewAgentTaskLease(input: {
+  taskId: string;
+  userId?: string;
+}): Promise<boolean> {
+  const renewed = await prisma.agentTask.updateMany({
+    where: {
+      taskId: input.taskId,
+      userId: input.userId || null,
+      status: { in: ['planning', 'executing'] },
+    },
+    data: {
+      updatedAt: new Date(),
+      version: { increment: 1 },
+    },
+  });
+  return renewed.count === 1;
+}
+
 export async function claimAgentStep(input: {
   taskId: string;
   stepId: string;
@@ -244,10 +273,7 @@ export async function claimAgentStep(input: {
     where: {
       taskId: input.taskId,
       stepId: input.stepId,
-      OR: [
-        { status: 'queued' },
-        { leaseExpiresAt: { lt: now } },
-      ],
+      status: 'queued',
     },
   });
   if (!step) return false;
@@ -255,10 +281,7 @@ export async function claimAgentStep(input: {
   const claimed = await prisma.agentStep.updateMany({
     where: {
       id: step.id,
-      OR: [
-        { status: 'queued' },
-        { leaseExpiresAt: { lt: now } },
-      ],
+      status: 'queued',
     },
     data: {
       status: 'executing',
