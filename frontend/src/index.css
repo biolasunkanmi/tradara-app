@@ -25,9 +25,16 @@ body,
   --color-brand-primary: 36 87 214;
   --color-brand-navy: 16 29 58;
   --color-brand-accent: 34 184 208;
+  --color-action-primary: 36 87 214;
+  --color-action-primary-hover: 30 64 175;
+  --color-action-link: 36 87 214;
+  --color-focus: 36 87 214;
   --color-success: 22 163 74;
   --color-warning: 217 119 6;
   --color-error: 220 38 38;
+  --color-success-text: 22 101 52;
+  --color-warning-text: 146 64 14;
+  --color-error-text: 185 28 28;
 }
 
 :root.dark {
@@ -44,9 +51,16 @@ body,
   --color-brand-primary: 88 136 255;
   --color-brand-navy: 7 18 38;
   --color-brand-accent: 82 211 226;
+  --color-action-primary: 59 111 224;
+  --color-action-primary-hover: 49 95 219;
+  --color-action-link: 136 170 255;
+  --color-focus: 82 211 226;
   --color-success: 74 222 128;
   --color-warning: 251 191 36;
   --color-error: 248 113 113;
+  --color-success-text: 74 222 128;
+  --color-warning-text: 251 191 36;
+  --color-error-text: 248 113 113;
 }
 
 @layer base {
@@ -70,7 +84,7 @@ body,
   }
 
   :focus-visible {
-    outline: 2px solid #38BDF8;
+    outline: 2px solid rgb(var(--color-focus));
     outline-offset: 2px;
   }
 }
@@ -98,7 +112,7 @@ body,
 .glass-card {
   background-color: rgb(var(--color-surface) / 0.96);
   border: 1px solid rgb(var(--color-border) / 0.9);
-  box-shadow: 0 8px 24px rgb(var(--color-brand-navy) / 0.07);
+  box-shadow: 0 6px 18px rgb(var(--color-brand-navy) / 0.055);
   backdrop-filter: blur(12px);
 }
 

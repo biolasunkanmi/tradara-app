@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   MessageCircle, MapPin, ShoppingCart, 
-  MessageSquare, Instagram, Facebook, Video, X, Bot, Sparkles
+  MessageSquare, Instagram, Facebook, Video, X, Bot, Sparkles, ImageOff
 } from 'lucide-react';
 import { useCart } from '../context/useCart';
 
@@ -34,6 +34,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({ item }) => {
   const { addToCart } = useCart();
   const navigate = useNavigate();
   const [showContactModal, setShowContactModal] = useState(false);
+  const [failedImageUrl, setFailedImageUrl] = useState('');
   
   const handleViewDetails = (e: React.MouseEvent) => {
     // If we clicked a button or the modal, don't trigger the detail view
@@ -63,14 +64,19 @@ export const ItemCard: React.FC<ItemCardProps> = ({ item }) => {
   };
 
   const getImageUrl = (imagePath: string) => {
-    if (!imagePath) return 'https://placehold.co/400x500?text=No+Image';
     if (imagePath.includes('cloudinary.com')) {
-      return imagePath.replace('/upload/', '/upload/w_500,c_fill,g_auto,q_auto,f_auto/');
+      return imagePath.replace('/upload/', '/upload/w_700,q_auto,f_auto/');
     }
     if (imagePath.startsWith('http')) return imagePath;
     const baseUrl = 'https://tradara-backend.onrender.com';
     return `${baseUrl}/uploads/${imagePath.replace(/\\/g, '/')}`;
   };
+
+  const imagePath = item.images?.[0];
+  const imageUrl = imagePath ? getImageUrl(imagePath) : '';
+  const hasImage = imageUrl && failedImageUrl !== imageUrl;
+  const numericPrice = Number(item.price);
+  const hasPrice = item.price !== undefined && item.price !== null && item.price !== '' && Number.isFinite(numericPrice);
 
   const openLink = (platform: string, value: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -143,56 +149,65 @@ export const ItemCard: React.FC<ItemCardProps> = ({ item }) => {
         role="group"
         tabIndex={0}
         aria-label={`Product ${item.stockName || 'item'}. Press Enter to view details.`}
-        className="glass-card group rounded-[2.5rem] overflow-hidden hover:scale-[1.03] transition-all duration-500 hover:border-blue-500/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 cursor-pointer flex flex-col h-full relative"
+        className="glass-card group rounded-[1.25rem] overflow-hidden hover:-translate-y-0.5 transition-all duration-200 hover:border-brand/40 cursor-pointer flex flex-col h-full relative"
       >
-        <div className="relative aspect-[4/5] overflow-hidden bg-surface-muted shrink-0">
-          <img src={getImageUrl(item.images?.[0])} loading="lazy" className="w-full h-full object-cover opacity-80 group-hover:opacity-100 group-hover:scale-110 transition-all duration-700" alt={item.stockName} />
+        <div className="relative aspect-[4/3] overflow-hidden bg-surface-muted shrink-0">
+          {hasImage ? (
+            <img
+              src={imageUrl}
+              loading="lazy"
+              onError={() => setFailedImageUrl(imageUrl)}
+              className="h-full w-full object-contain p-2 sm:p-3 transition-transform duration-300 group-hover:scale-[1.03]"
+              alt={item.stockName || 'Marketplace product'}
+            />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-text-muted" role="img" aria-label="Product image unavailable">
+              <ImageOff size={28} aria-hidden="true" />
+              <span className="text-xs font-semibold">Image unavailable</span>
+            </div>
+          )}
           <div className="absolute top-3 left-3 flex flex-col gap-1">
-             <div className="backdrop-blur-xl bg-blue-600/20 border border-blue-400/30 px-3 py-1 rounded-full flex items-center gap-2">
-                <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-pulse" />
-                <span className="text-[8px] font-black text-blue-100 uppercase tracking-tighter">Visible Worldwide</span>
-             </div>
              {item.aiConfig && (
                <div className="backdrop-blur-xl bg-blue-950/75 border border-cyan-300/40 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
                   <Bot size={10} className="text-cyan-200" />
-                  <span className="text-[8px] font-black text-cyan-100 uppercase tracking-tighter flex items-center gap-0.5">
+                  <span className="text-[10px] font-black text-cyan-100 uppercase tracking-tight flex items-center gap-0.5">
                     AI Enabled <Sparkles size={8} />
                   </span>
                </div>
              )}
           </div>
-          <div className="absolute top-3 right-3 flex flex-col gap-1 items-end">
-            <div className="px-3 py-1 rounded-xl border border-white/30 bg-brand-navy/90 shadow-sm backdrop-blur-md">
-              <span className="font-black text-white text-sm sm:text-lg">
-                {item.currency || '₦'}{Number(item.price).toLocaleString()}
-              </span>
-            </div>
-          </div>
         </div>
         
-        <div className="p-4 sm:p-6 flex flex-col flex-grow gap-3">
-          <div className="flex justify-between items-center">
-             <span className="text-[9px] font-black text-blue-500 uppercase bg-blue-500/10 px-2 py-1 rounded-full">{item.category || 'General'}</span>
-             <div className="flex items-center gap-1 text-text-muted">
-                <MapPin size={10} />
-                <span className="text-[9px] font-bold uppercase truncate max-w-[100px]">{item.city}</span>
-             </div>
-          </div>
-          <h3 className="text-lg font-black tracking-tight line-clamp-1 text-text-primary group-hover:text-brand transition-colors uppercase">{item.stockName}</h3>
-          <p className="text-text-secondary text-xs line-clamp-2 leading-relaxed">{item.description}</p>
-          {item.seller?.name && (
-            <p className="text-[11px] font-semibold text-text-muted">Sold by {item.seller.name}</p>
+        <div className="p-3 sm:p-5 flex flex-col flex-grow gap-2.5">
+          <h3 className="text-base sm:text-lg font-bold tracking-tight line-clamp-2 min-h-11 text-text-primary group-hover:text-brand transition-colors">{item.stockName || 'Untitled product'}</h3>
+          <p className="text-lg sm:text-xl font-black tracking-tight text-text-primary">
+            {hasPrice ? `${item.currency || '₦'}${numericPrice.toLocaleString()}` : 'Price unavailable'}
+          </p>
+          {(item.seller?.name || item.city || item.category) && (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
+              {item.seller?.name && <span className="truncate">Sold by {item.seller.name}</span>}
+              {item.city && (
+                <span className="inline-flex min-w-0 items-center gap-1">
+                  <MapPin size={12} aria-hidden="true" />
+                  <span className="truncate">{item.city}</span>
+                </span>
+              )}
+              {item.category && <span className="truncate">{item.category}</span>}
+            </div>
+          )}
+          {item.description && (
+            <p className="text-text-secondary text-xs line-clamp-2 leading-relaxed">{item.description}</p>
           )}
           
-          <div className="mt-auto flex flex-col gap-2 pt-2">
-            <button type="button" onClick={handleAskAi} aria-label={`Ask Tradara AI about ${item.stockName || 'this product'}`} className="min-h-11 w-full bg-blue-700 text-white py-2.5 rounded-2xl font-black text-[10px] flex items-center justify-center gap-1.5 hover:bg-blue-800 transition-colors shadow-md shadow-blue-900/15 uppercase tracking-widest focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400">
+          <div className="mt-auto flex flex-col gap-2 pt-1.5">
+            <button type="button" onClick={handleAskAi} aria-label={`Ask Tradara AI about ${item.stockName || 'this product'}`} className="min-h-11 w-full bg-action-primary text-white px-2 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-action-primary-hover active:scale-[0.99] transition-colors uppercase tracking-wide">
               <Bot size={14} />  ASK DIRECTLY HERE
             </button>
             <div className="flex gap-2">
-              <button type="button" onClick={handleChatNow} disabled={!item.whatsapp && !item.instagram && !item.facebook && !item.tiktok} title={!item.whatsapp && !item.instagram && !item.facebook && !item.tiktok ? 'Seller contact details are not available' : undefined} className="min-h-11 flex-1 bg-surface-muted text-text-primary py-3 rounded-2xl font-bold text-[10px] flex items-center justify-center gap-2 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors border border-border uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">
+              <button type="button" onClick={handleChatNow} disabled={!item.whatsapp && !item.instagram && !item.facebook && !item.tiktok} title={!item.whatsapp && !item.instagram && !item.facebook && !item.tiktok ? 'Seller contact details are not available' : undefined} className="min-h-11 flex-1 bg-surface text-text-secondary py-2 rounded-xl font-semibold text-[10px] flex items-center justify-center gap-1 sm:gap-2 hover:bg-surface-muted transition-colors border border-border disabled:cursor-not-allowed disabled:opacity-50 uppercase tracking-wide">
                 <MessageSquare size={14} /> CHAT
               </button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); addToCart({ ...item, price: Number(item.price) || 0 }); }} aria-label={`Add ${item.stockName || 'product'} to cart`} className="min-h-11 flex-1 bg-blue-600 text-white py-3 rounded-2xl font-bold text-[10px] flex items-center justify-center gap-2 hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/20 uppercase tracking-widest focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400">
+              <button type="button" onClick={(e) => { e.stopPropagation(); addToCart({ ...item, price: Number(item.price) || 0 }); }} aria-label={`Add ${item.stockName || 'product'} to cart`} className="min-h-11 flex-1 bg-surface text-action-link border border-border-strong py-2 rounded-xl font-semibold text-[10px] flex items-center justify-center gap-1 sm:gap-2 hover:bg-brand/10 hover:border-brand/50 transition-colors uppercase tracking-wide">
                 <ShoppingCart size={14} /> + CART
               </button>
             </div>

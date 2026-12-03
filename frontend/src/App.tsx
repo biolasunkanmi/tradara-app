@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { 
   PlusCircle, LayoutDashboard, 
-  LogOut, Moon, Sun, ShoppingBag, Home as HomeIcon, User, Sparkles
+  LogOut, Moon, Sun, ShoppingBag, User, Sparkles
 } from "lucide-react";
 
 import { Home } from "./pages/Home";
@@ -95,11 +95,11 @@ const AppContent: React.FC = () => {
     <AppContext.Provider value={{ token, user, searchQuery, setSearchQuery, isDarkMode: isDark, setActiveItem, setIsAiOpen }}>
       <div className="page-canvas min-h-screen text-text-primary transition-colors duration-300 font-sans overflow-x-hidden relative">
         
-        <nav aria-label="Main navigation" className="fixed top-0 w-full z-[100] border-b border-border bg-surface/90 text-text-primary backdrop-blur-xl">
-          <div className="max-w-[1440px] mx-auto px-2 sm:px-6 h-16 flex items-center justify-between gap-0 sm:gap-1">
-            <Link to="/" className={`flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] transition-all duration-300 ${isActive('/') ? 'text-blue-600 scale-110' : 'text-slate-500 hover:text-blue-400'}`}>
-              <HomeIcon className="w-5 h-5" strokeWidth={isActive('/') ? 3 : 2} />
-              <span className={`text-[10px] uppercase mt-0.5 ${isActive('/') ? 'font-black' : 'font-medium'}`}>Home</span>
+        <nav aria-label="Main navigation" className="fixed top-0 w-full z-[100] border-b border-border bg-surface/95 text-text-primary backdrop-blur-xl">
+          <div className="max-w-[1440px] mx-auto px-1 sm:px-6 h-16 flex items-center justify-between gap-0 sm:gap-1">
+            <Link to="/" aria-label="Tradara home" className={`flex min-h-12 min-w-[44px] sm:min-w-[76px] items-center justify-center gap-1.5 rounded-xl px-1 transition-colors ${isActive('/') ? 'bg-brand/10 text-brand' : 'text-text-primary hover:bg-surface-muted hover:text-action-link'}`}>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sm font-black text-white">T</span>
+              <span className="hidden text-sm font-black tracking-tight sm:block">TRADARA</span>
             </Link>
 
             <button
@@ -108,49 +108,49 @@ const AppContent: React.FC = () => {
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               aria-pressed={isDark}
               title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] text-text-secondary hover:text-brand transition-colors"
+              className="flex min-h-12 min-w-[44px] sm:min-w-[56px] flex-col items-center justify-center rounded-xl px-1 text-text-secondary hover:bg-surface-muted hover:text-action-link transition-colors"
             >
               {isDark ? <Sun className="w-5 h-5 text-amber-400" aria-hidden="true" /> : <Moon className="w-5 h-5" aria-hidden="true" />}
-              <span className="text-[10px] font-medium mt-0.5">{isDark ? 'Day' : 'Night'}</span>
+              <span className="mt-0.5 text-[11px] sm:text-[12px] font-semibold">{isDark ? 'Day' : 'Night'}</span>
             </button>
 
             {/* Tradara AI WhatsApp Style Direct Button in Top Navigation */}
             <button
               onClick={() => setIsAiOpen(!isAiOpen)}
               aria-label="Open Tradara AI assistant"
-              className="flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] text-brand hover:text-blue-700 transition-all relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
+              className="flex min-h-12 min-w-[52px] sm:min-w-[56px] flex-col items-center justify-center rounded-xl px-1 text-brand hover:bg-surface-muted hover:text-action-link transition-colors relative"
             >
-              <div className="p-1 rounded-full bg-gradient-to-tr from-blue-700 to-cyan-500 text-white shadow-md shadow-blue-900/20">
-                <Sparkles className="w-4 h-4 animate-pulse" />
+              <div className="p-1.5 rounded-lg bg-action-primary text-white">
+                <Sparkles className="w-4 h-4" />
               </div>
-              <span className="text-[10px] uppercase mt-0.5 font-bold text-brand">Tradara AI</span>
+              <span className="mt-0.5 whitespace-nowrap text-[10px] sm:text-[12px] font-bold text-brand">Tradara AI</span>
             </button>
 
             {token ? (
               <>
-                <Link to="/add-product" className={`flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] transition-all duration-300 ${isActive('/add-product') ? 'text-blue-600 scale-110' : 'text-slate-500 hover:text-blue-400'}`}>
+                <Link to="/add-product" className={`flex min-h-12 min-w-[44px] sm:min-w-[56px] flex-col items-center justify-center rounded-xl px-1 transition-colors ${isActive('/add-product') ? 'bg-brand/10 text-brand' : 'text-text-muted hover:bg-surface-muted hover:text-action-link'}`}>
                   <PlusCircle className="w-5 h-5" strokeWidth={isActive('/add-product') ? 3 : 2} />
-                  <span className={`text-[10px] uppercase mt-0.5 ${isActive('/add-product') ? 'font-black' : 'font-medium'}`}>Sell</span>
+                  <span className={`mt-0.5 text-[11px] sm:text-[12px] ${isActive('/add-product') ? 'font-black' : 'font-semibold'}`}>Sell</span>
                 </Link>
-                <Link to="/dashboard" className={`flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] transition-all duration-300 ${isActive('/dashboard') ? 'text-blue-600 scale-110' : 'text-slate-500 hover:text-blue-400'}`}>
+                <Link to="/dashboard" className={`flex min-h-12 min-w-[44px] sm:min-w-[56px] flex-col items-center justify-center rounded-xl px-1 transition-colors ${isActive('/dashboard') ? 'bg-brand/10 text-brand' : 'text-text-muted hover:bg-surface-muted hover:text-action-link'}`}>
                   <LayoutDashboard className="w-5 h-5" strokeWidth={isActive('/dashboard') ? 3 : 2} />
-                  <span className={`text-[10px] uppercase mt-0.5 ${isActive('/dashboard') ? 'font-black' : 'font-medium'}`}>Menu</span>
+                  <span className={`mt-0.5 text-[11px] sm:text-[12px] ${isActive('/dashboard') ? 'font-black' : 'font-semibold'}`}>Menu</span>
                 </Link>
-                <button onClick={handleLogout} className="flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] text-red-500 hover:text-red-700 transition-all">
+                <button onClick={handleLogout} className="flex min-h-12 min-w-[44px] sm:min-w-[56px] flex-col items-center justify-center rounded-xl px-1 text-error hover:bg-error/10">
                   <LogOut className="w-5 h-5" />
-                  <span className="text-[10px] font-medium mt-0.5">Exit</span>
+                  <span className="mt-0.5 text-[11px] sm:text-[12px] font-semibold">Exit</span>
                 </button>
               </>
             ) : (
-              <Link to="/login" className={`flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] transition-all duration-300 ${isActive('/login') ? 'text-blue-600 scale-110' : 'text-slate-500 hover:text-blue-400'}`}>
+              <Link to="/login" className={`flex min-h-12 min-w-[44px] sm:min-w-[56px] flex-col items-center justify-center rounded-xl px-1 transition-colors ${isActive('/login') ? 'bg-brand/10 text-brand' : 'text-text-muted hover:bg-surface-muted hover:text-action-link'}`}>
                 <User className="w-5 h-5" strokeWidth={isActive('/login') ? 3 : 2} />
-                <span className={`text-[10px] uppercase mt-0.5 ${isActive('/login') ? 'font-black' : 'font-medium'}`}>Login</span>
+                <span className={`mt-0.5 text-[11px] sm:text-[12px] ${isActive('/login') ? 'font-black' : 'font-semibold'}`}>Login</span>
               </Link>
             )}
             
-            <Link to="/cart" className={`relative flex flex-col items-center justify-center min-w-[44px] sm:min-w-[50px] transition-all duration-300 ${isActive('/cart') ? 'text-blue-600 scale-110' : 'text-slate-500 hover:text-blue-400'}`}>
+            <Link to="/cart" className={`relative flex min-h-12 min-w-[44px] sm:min-w-[56px] flex-col items-center justify-center rounded-xl px-1 transition-colors ${isActive('/cart') ? 'bg-brand/10 text-brand' : 'text-text-muted hover:bg-surface-muted hover:text-action-link'}`}>
               <ShoppingBag className="w-5 h-5" strokeWidth={isActive('/cart') ? 3 : 2} />
-              <span className={`text-[10px] uppercase mt-0.5 ${isActive('/cart') ? 'font-black' : 'font-medium'}`}>Cart</span>
+              <span className={`mt-0.5 text-[11px] sm:text-[12px] ${isActive('/cart') ? 'font-black' : 'font-semibold'}`}>Cart</span>
               {cart.length > 0 && (
                 <span className="absolute top-[-2px] right-[8px] bg-red-600 text-white text-[8px] w-3.5 h-3.5 rounded-full flex items-center justify-center font-black border border-white dark:border-slate-900">
                   {cart.length}
@@ -174,26 +174,6 @@ const AppContent: React.FC = () => {
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>
-
-        {/* Global Floating Action Button for AI */}
-        {!isAiOpen && (
-          <button
-            onClick={() => setIsAiOpen(true)}
-            aria-label="Open Tradara AI assistant"
-            title="Open Tradara AI assistant"
-            className="fixed top-[calc(4.5rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] z-[90] h-11 w-11 justify-center p-0 sm:top-[calc(4.75rem+env(safe-area-inset-top))] sm:right-[calc(1.5rem+env(safe-area-inset-right))] sm:h-auto sm:w-auto sm:justify-start sm:px-4 sm:py-3 lg:right-auto lg:left-[calc(1.5rem+env(safe-area-inset-left))] bg-gradient-to-r from-blue-700 to-blue-600 text-white rounded-xl sm:rounded-2xl shadow-xl shadow-blue-900/20 border border-cyan-300/30 flex items-center gap-2.5 hover:scale-105 transition-all group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
-          >
-            <div className="p-1 rounded-lg bg-white/10 group-hover:rotate-12 transition-transform sm:p-1.5">
-              <Sparkles className="w-5 h-5 animate-pulse" />
-            </div>
-            <div className="text-left hidden sm:block">
-              <p className="text-xs font-black leading-tight">TRADARA AI</p>
-              <p className="text-[10px] text-blue-100">
-                {activeItem ? `Bargain for ${activeItem.title}` : 'Tap to Explore & Negotiate'}
-              </p>
-            </div>
-          </button>
-        )}
 
         {/* TRADARA AI Sidebar Drawer */}
         <TradaraAISidebar

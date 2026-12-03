@@ -1,48 +1,72 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 
-export const Footer: React.FC = () => {
-  return (
-    <footer className="surface-band border-t border-border pt-16 pb-8">
-      <div className="max-w-7xl mx-auto px-6 text-center">
-        
-        {/* CONTACT & DESCRIPTION */}
-        <h2 className="text-xl md:text-2xl font-black tracking-tighter text-text-primary mb-2 uppercase">
-          APPLEUSERSEBOO@GMAIL.COM
-        </h2>
-        <p className="text-text-secondary text-[10px] font-bold uppercase tracking-widest mb-10 max-w-lg mx-auto">
-          Contact our support team or follow us on social media for the latest global marketplace updates.
+const socialLinks = [
+  {
+    label: 'TikTok',
+    href: 'https://www.tiktok.com/@tradara_marketplace?_r=1&_t=ZS-965LXfLfcaF',
+  },
+  {
+    label: 'Instagram',
+    href: 'https://www.instagram.com/tradara_marketplace?igsh=MXJhNHBocjZkZmJt&utm_source=qr',
+  },
+  {
+    label: 'Facebook',
+    href: 'https://www.facebook.com/share/17ev2yEU7S/?mibextid=wwXIfr',
+  },
+];
+
+const linkClassName = 'inline-flex min-h-11 items-center text-sm text-text-secondary transition-colors hover:text-action-link focus-visible:text-action-link';
+const headingClassName = 'mb-2 text-xs font-bold uppercase tracking-[0.14em] text-text-primary';
+
+export const Footer: React.FC = () => (
+  <footer className="surface-band border-t border-border">
+    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-[2.2fr_1fr_1fr_1.3fr_1fr] lg:gap-10 lg:py-12">
+      <div className="sm:col-span-2 lg:col-span-1">
+        <Link to="/" aria-label="Tradara home" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-text-primary">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sm font-black text-white">T</span>
+          <span className="text-base font-black tracking-tight">TRADARA</span>
+        </Link>
+        <p className="mt-3 max-w-sm text-sm leading-6 text-text-secondary">
+          Discover products, connect with sellers and negotiate directly. Sellers can create a storefront and showcase their listings.
         </p>
-
-        {/* SOCIAL LINKS - TEXT BOXES WITH ACTUAL LINKS */}
-        <div className="flex justify-center gap-6 mb-12 flex-wrap">
-          {/* TIKTOK */}
-          <a href="https://www.tiktok.com/@tradara_marketplace?_r=1&_t=ZS-965LXfLfcaF" target="_blank" rel="noreferrer" 
-             className="w-32 h-32 bg-surface rounded-[2rem] flex flex-col items-center justify-center border border-border hover:border-brand transition-all shadow-sm hover:shadow-md hover:-translate-y-1">
-            <span className="text-blue-600 font-black text-xs uppercase tracking-tighter">TikTok</span>
-            <span className="text-slate-400 text-[10px] mt-1 font-bold">@Tradara</span>
-          </a>
-          
-          {/* INSTAGRAM */}
-          <a href="https://www.instagram.com/tradara_marketplace?igsh=MXJhNHBocjZkZmJt&utm_source=qr" target="_blank" rel="noreferrer" 
-             className="w-32 h-32 bg-surface rounded-[2rem] flex flex-col items-center justify-center border border-border hover:border-brand transition-all shadow-sm hover:shadow-md hover:-translate-y-1">
-            <span className="text-pink-600 font-black text-xs uppercase tracking-tighter">Instagram</span>
-            <span className="text-slate-400 text-[10px] mt-1 font-bold">@Tradara</span>
-          </a>
-
-          {/* FACEBOOK */}
-          <a href="https://www.facebook.com/share/17ev2yEU7S/?mibextid=wwXIfr" target="_blank" rel="noreferrer" 
-             className="w-32 h-32 bg-surface rounded-[2rem] flex flex-col items-center justify-center border border-border hover:border-brand transition-all shadow-sm hover:shadow-md hover:-translate-y-1">
-            <span className="text-indigo-600 font-black text-xs uppercase tracking-tighter">Facebook</span>
-            <span className="text-slate-400 text-[10px] mt-1 font-bold">@Tradara</span>
-          </a>
-        </div>
-
-        <div className="pt-8 border-t border-border">
-          <p className="text-[10px] font-black text-text-muted uppercase tracking-[0.4em]">
-            Professional Global Support & Update Channel
-          </p>
-        </div>
+        <p className="mt-3 text-xs font-semibold text-text-muted">Discover it. Negotiate it.</p>
       </div>
-    </footer>
-  );
-};
+
+      <nav aria-label="Explore">
+        <h2 className={headingClassName}>Explore</h2>
+        <a href="#marketplace-discovery" className={linkClassName}>Discover products</a>
+      </nav>
+
+      <nav aria-label="For sellers">
+        <h2 className={headingClassName}>For sellers</h2>
+        <Link to="/register" className={linkClassName}>Start selling</Link>
+      </nav>
+
+      <div>
+        <h2 className={headingClassName}>Support</h2>
+        <a href="mailto:APPLEUSERSEBOO@GMAIL.COM" aria-label="Email support at APPLEUSERSEBOO@GMAIL.COM" className={linkClassName}>
+          Email support
+        </a>
+      </div>
+
+      <div>
+        <h2 className={headingClassName}>Social</h2>
+        <ul className="flex flex-wrap gap-x-4">
+          {socialLinks.map(({ label, href }) => (
+            <li key={label}>
+              <a href={href} target="_blank" rel="noopener noreferrer" className={linkClassName}>
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+    <div className="border-t border-border">
+      <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
+        <p className="text-xs text-text-muted">Tradara marketplace</p>
+      </div>
+    </div>
+  </footer>
+);

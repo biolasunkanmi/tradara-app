@@ -35,7 +35,7 @@ export const Navbar: React.FC = () => {
       <div className="max-w-7xl mx-auto flex items-center justify-between">
         
         {/* 1. HOME */}
-        <Link to="/" className={`flex flex-col items-center gap-1 transition-all ${isActive('/') ? 'text-blue-600 scale-110' : 'text-slate-500 hover:text-blue-500'}`}>
+        <Link to="/" className={`flex min-h-12 min-w-[44px] flex-col items-center justify-center rounded-xl gap-1 transition-colors ${isActive('/') ? 'bg-brand/10 text-brand' : 'text-text-muted hover:bg-surface-muted hover:text-action-link'}`}>
           <HomeIcon size={22} strokeWidth={isActive('/') ? 3 : 2} />
           <span className="text-[10px] font-black uppercase tracking-tighter">Home</span>
         </Link>
@@ -47,7 +47,7 @@ export const Navbar: React.FC = () => {
           aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
           aria-pressed={isDark}
           title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="flex flex-col items-center gap-1 text-text-secondary hover:text-brand transition-colors"
+          className="flex min-h-12 min-w-[44px] flex-col items-center justify-center rounded-xl gap-1 text-text-secondary hover:bg-surface-muted hover:text-action-link transition-colors"
         >
           {isDark ? <Sun size={22} className="text-amber-400" aria-hidden="true" /> : <Moon size={22} aria-hidden="true" />}
           <span className="text-[10px] font-black uppercase tracking-tighter">{isDark ? 'Day' : 'Night'}</span>
